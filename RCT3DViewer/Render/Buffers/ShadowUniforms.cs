@@ -1,3 +1,4 @@
+using RCT3D.Render.Shaders;
 using System.Numerics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;

@@ -9,10 +9,14 @@ internal sealed unsafe partial class PathSurfaceGraphicsResources
 {
     private void CreateTextures(PathSurfaceMaterials materials)
     {
-        var vk = context.Api; var device = context.LogicalDevice;
+        var vk = context.Api;
+        var device = context.LogicalDevice;
+
         var bindings = stackalloc DescriptorSetLayoutBinding[4];
+
         for (uint i = 0; i < 3; i++)
             bindings[i] = new DescriptorSetLayoutBinding { Binding = i, DescriptorType = DescriptorType.SampledImage, DescriptorCount = DescriptorCapacity, StageFlags = ShaderStageFlags.FragmentBit };
+        
         bindings[3] = new DescriptorSetLayoutBinding { Binding = 3, DescriptorType = DescriptorType.Sampler, DescriptorCount = 1, StageFlags = ShaderStageFlags.FragmentBit };
         var layoutInfo = new DescriptorSetLayoutCreateInfo { SType = StructureType.DescriptorSetLayoutCreateInfo, BindingCount = 4, PBindings = bindings };
         Check(vk.CreateDescriptorSetLayout(device, in layoutInfo, null, out textureLayout), "create path descriptor layout");
@@ -25,28 +29,56 @@ internal sealed unsafe partial class PathSurfaceGraphicsResources
         var alloc = new DescriptorSetAllocateInfo { SType = StructureType.DescriptorSetAllocateInfo, DescriptorPool = pool, DescriptorSetCount = 1, PSetLayouts = &layout };
         Check(vk.AllocateDescriptorSets(device, in alloc, out var set), "allocate path descriptors");
         DescriptorSet = set;
-        var samplerInfo = new SamplerCreateInfo { SType = StructureType.SamplerCreateInfo, MagFilter = Filter.Nearest, MinFilter = Filter.Nearest,
-            MipmapMode = SamplerMipmapMode.Nearest, AddressModeU = SamplerAddressMode.ClampToEdge, AddressModeV = SamplerAddressMode.ClampToEdge,
-            AddressModeW = SamplerAddressMode.ClampToEdge, MaxLod = 5, MaxAnisotropy = 1 };
+
+        var samplerInfo = new SamplerCreateInfo {
+            SType = StructureType.SamplerCreateInfo,
+            MagFilter = Filter.Nearest,
+            MinFilter = Filter.Nearest,
+            MipmapMode = SamplerMipmapMode.Nearest,
+            AddressModeU = SamplerAddressMode.ClampToEdge,
+            AddressModeV = SamplerAddressMode.ClampToEdge,
+            AddressModeW = SamplerAddressMode.ClampToEdge,
+            MaxLod = 5,
+            MaxAnisotropy = 1,
+        };
+
         Check(vk.CreateSampler(device, in samplerInfo, null, out sampler), "create path sampler");
+
         for (var map = 0; map < 3; map++) {
             var infos = new DescriptorImageInfo[DescriptorCapacity];
+
             for (var slot = 0; slot < materials.Arrays.Count; slot++) {
                 var array = materials.Arrays[slot];
                 var pixels = map == 0 ? array.ColorPixels : map == 1 ? array.NormalPixels : array.SpecularPixels;
                 var view = CreateImage(array, pixels, map == 0);
-                infos[slot] = new DescriptorImageInfo { ImageView = view, ImageLayout = ImageLayout.ShaderReadOnlyOptimal };
+
+                infos[slot] = new DescriptorImageInfo {
+                    ImageView = view,
+                    ImageLayout = ImageLayout.ShaderReadOnlyOptimal,
+                };
             }
+
             for (var slot = materials.Arrays.Count; slot < DescriptorCapacity; slot++) infos[slot] = infos[0];
+
             fixed (DescriptorImageInfo* ptr = infos) {
                 var write = new WriteDescriptorSet { SType = StructureType.WriteDescriptorSet, DstSet = DescriptorSet, DstBinding = (uint)map,
                     DescriptorCount = DescriptorCapacity, DescriptorType = DescriptorType.SampledImage, PImageInfo = ptr };
+                
                 vk.UpdateDescriptorSets(device, 1, &write, 0, null);
             }
         }
+
         var samplerDescriptor = new DescriptorImageInfo { Sampler = sampler };
-        var samplerWrite = new WriteDescriptorSet { SType = StructureType.WriteDescriptorSet, DstSet = DescriptorSet, DstBinding = 3, DescriptorCount = 1,
-            DescriptorType = DescriptorType.Sampler, PImageInfo = &samplerDescriptor };
+
+        var samplerWrite = new WriteDescriptorSet {
+            SType = StructureType.WriteDescriptorSet,
+            DstSet = DescriptorSet,
+            DstBinding = 3,
+            DescriptorCount = 1,
+            DescriptorType = DescriptorType.Sampler,
+            PImageInfo = &samplerDescriptor,
+        };
+
         vk.UpdateDescriptorSets(device, 1, &samplerWrite, 0, null);
     }
 

@@ -1,8 +1,8 @@
+using RCT3D.Interop.Models;
+using RCT3D.Render.Park;
 using RCT3D.Simulation;
 using Silk.NET.Input;
 using System.Numerics;
-using RCT3D.Interop.Models;
-using RCT3D.Render.Park;
 
 namespace RCT3D.Render;
 
@@ -45,14 +45,17 @@ internal sealed class PeepModeController(FlightCamera camera, ParkSceneControlle
         var nativeDistance = lookAheadDistance / WorldUnits.NativeUnit;
         scene.Simulation.RideCameraLookAheadDistanceNative = nativeDistance;
         var peep = scene.Simulation.Peep;
+
         if (!rideInteractionActive) {
             ClearRideCameraRotation();
             return;
         }
+
         if (peep is null) {
             SuspendRideCameraRotation();
             return;
         }
+
         if (peepEntityId != peep.EntityId || (NativePeepState)peep.State != NativePeepState.OnRide) {
             ClearRideCameraRotation();
             return;
@@ -73,10 +76,12 @@ internal sealed class PeepModeController(FlightCamera camera, ParkSceneControlle
             var forward = Vector3.Normalize(offset);
             var up = Vector3.TransformNormal(Vector3.UnitY, rotation);
             var side = Vector3.Cross(up, forward);
+
             if (side.LengthSquared() < 0.000001f) {
                 side = Vector3.TransformNormal(Vector3.UnitX, rotation);
                 side -= forward * Vector3.Dot(side, forward);
             }
+
             if (float.IsFinite(side.LengthSquared()) && side.LengthSquared() > 0.000001f) {
                 side = Vector3.Normalize(side);
                 up = Vector3.Normalize(Vector3.Cross(forward, side));
@@ -88,20 +93,25 @@ internal sealed class PeepModeController(FlightCamera camera, ParkSceneControlle
                 rotation = Matrix4x4.CreateRotationY(pose.BodyYawRadians) * rotation;
             }
         }
+
         var firstAttachment = !rideCameraInitialized;
+
         if (!rideCameraAttached) {
             camera.BeginRideCamera(resume: rideCameraInitialized);
             rideCameraInitialized = true;
             rideCameraVehicleId = peep.VehicleEntityId;
             rideCameraRideId = peep.RideId;
         }
+
         camera.SetRideRotation(pose.Rotation, rotation, applyLookAhead: !firstAttachment);
         rideCameraAttached = true;
-        camera.Position = pose.Position + Vector3.TransformNormal(
-            new Vector3(0.0f, pose.Definition.CameraOffset, 0.0f), pose.Rotation);
+
+        camera.Position = pose.Position;
+        if (peep.SeatIndex < pose.Definition.CameraOffsets.Length) {
+            camera.Position += Vector3.TransformNormal(pose.Definition.CameraOffsets[peep.SeatIndex], pose.Rotation);
+        }
     }
-
-
+    
     public void Toggle()
     {
         if (IsEnabled || IsEntering) {
@@ -131,8 +141,10 @@ internal sealed class PeepModeController(FlightCamera camera, ParkSceneControlle
     {
         if (createPeepTask is { IsCompleted: true } completedTask) {
             createPeepTask = null;
+
             try {
                 var createdId = completedTask.GetAwaiter().GetResult();
+
                 if (exitAfterCreation) {
                     scene.Simulation.RemovePeep(createdId);
                     exitAfterCreation = false;
@@ -168,6 +180,7 @@ internal sealed class PeepModeController(FlightCamera camera, ParkSceneControlle
             var horizontal = camera.HorizontalRight * input.X + camera.HorizontalForward * input.Y;
             var speed = keyboard.IsKeyPressed(Key.ShiftLeft) ? RunningSpeed : WalkingSpeed;
             var displacement = new Vector2(horizontal.X, horizontal.Z) * speed * Math.Max(deltaTime, 0.0f);
+
             if (scene.Navigation is { } navigation && navigation.TryMove(pathPose, displacement, EyeHeight, out var moved)) {
                 pathPose = moved;
                 camera.Position = moved.Position;
@@ -375,5 +388,4 @@ internal sealed class PeepModeController(FlightCamera camera, ParkSceneControlle
         var direction = (int)MathF.Round(MathF.Atan2(forward.X, forward.Z) / (MathF.PI * 0.5f));
         return (byte)((direction + 4) & 3);
     }
-
 }

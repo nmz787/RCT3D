@@ -7,6 +7,7 @@ namespace RCT3D.Render.Scenery;
 internal sealed class TreeSceneryMeshBuilder(TreeSceneryAssetLibrary assets)
 {
     private const float OpenRCT2UnitToWorld = WorldUnits.TileSize / 32.0f;
+
     private readonly Dictionary<ImportedModelMesh, TreeMeshBatchBuilder> batchesByMesh = new(ReferenceEqualityComparer.Instance);
 
 

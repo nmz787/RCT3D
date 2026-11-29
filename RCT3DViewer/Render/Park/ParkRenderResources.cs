@@ -2,7 +2,9 @@ using RCT3D.Configuration;
 using RCT3D.Render.Buffers;
 using RCT3D.Render.Paths;
 using RCT3D.Render.Paths.Meshing;
+using RCT3D.Render.Rides.Vehicle;
 using RCT3D.Render.Scenery;
+using RCT3D.Render.Shaders;
 using RCT3D.Render.Terrain;
 using Silk.NET.Maths;
 using Silk.NET.Vulkan;
@@ -294,28 +296,35 @@ internal sealed unsafe class ParkRenderResources : IDisposable
                 ImageLayout.Undefined, ImageLayout.General,
                 PipelineStageFlags.TopOfPipeBit, AccessFlags.None,
                 PipelineStageFlags.ComputeShaderBit, AccessFlags.ShaderWriteBit);
+
             skyPasses.SkyTransmit.Dispatch(commandBuffer, 0, uniformDescriptorSet, new Vector2D<uint>(256, 64));
             RecordSkyImageBarrier(commandBuffer, skyTargets.SkyTransmitImage,
                 ImageLayout.General, ImageLayout.ShaderReadOnlyOptimal,
                 PipelineStageFlags.ComputeShaderBit, AccessFlags.ShaderWriteBit,
                 PipelineStageFlags.ComputeShaderBit | PipelineStageFlags.FragmentShaderBit, AccessFlags.ShaderReadBit);
+
             RecordSkyImageBarrier(commandBuffer, skyTargets.SkyMultiscatterImage,
                 ImageLayout.Undefined, ImageLayout.General,
                 PipelineStageFlags.TopOfPipeBit, AccessFlags.None,
                 PipelineStageFlags.ComputeShaderBit, AccessFlags.ShaderWriteBit);
+
             skyPasses.SkyMultiscatter.Dispatch(commandBuffer, 0, uniformDescriptorSet, new Vector2D<uint>(32, 32));
             RecordSkyImageBarrier(commandBuffer, skyTargets.SkyMultiscatterImage,
                 ImageLayout.General, ImageLayout.ShaderReadOnlyOptimal,
                 PipelineStageFlags.ComputeShaderBit, AccessFlags.ShaderWriteBit,
                 PipelineStageFlags.ComputeShaderBit, AccessFlags.ShaderReadBit);
+
             RecordSkyImageBarrier(commandBuffer, skyTargets.SkyIrradianceImage,
                 ImageLayout.Undefined, ImageLayout.TransferDstOptimal,
                 PipelineStageFlags.TopOfPipeBit, AccessFlags.None,
                 PipelineStageFlags.TransferBit, AccessFlags.TransferWriteBit);
+
             var irradianceClearColor = new ClearColorValue(0.0f, 0.0f, 0.0f, 0.0f);
             var irradianceSubresourceRange = new ImageSubresourceRange(ImageAspectFlags.ColorBit, 0, 1, 0, 1);
+
             Vk.CmdClearColorImage(commandBuffer, skyTargets.SkyIrradianceImage, ImageLayout.TransferDstOptimal,
                 &irradianceClearColor, 1, &irradianceSubresourceRange);
+
             RecordSkyImageBarrier(commandBuffer, skyTargets.SkyIrradianceImage,
                 ImageLayout.TransferDstOptimal, ImageLayout.General,
                 PipelineStageFlags.TransferBit, AccessFlags.TransferWriteBit,
@@ -363,21 +372,25 @@ internal sealed unsafe class ParkRenderResources : IDisposable
     {
         var meshes = batch.Model.Data.Meshes;
         var modelResources = new ModelGraphicsResources[meshes.Length];
+
         try {
             for (var i = 0; i < meshes.Length; i++) {
                 var mesh = meshes[i];
                 var resources = new ModelGraphicsResources(DeviceContext!, DeferredTargets!.GBufferRenderPass, UniformBufferResources!.DescriptorSetLayout,
                     mesh.Material, ModelTextureHeap!, isVehicle: true, instanceBufferCount: MaxFramesInFlight);
+
                 modelResources[i] = resources;
                 resources.CreatePipeline();
                 resources.CreateTextureResources(CommandPool);
                 resources.UploadMesh(mesh);
             }
+
             VehicleGraphicsResources.Add((batch, modelResources));
         }
         catch {
             foreach (var resources in modelResources)
-                resources?.Dispose();
+                resources.Dispose();
+
             throw;
         }
     }
@@ -385,8 +398,9 @@ internal sealed unsafe class ParkRenderResources : IDisposable
     public void DisposeVehicleResources()
     {
         foreach (var (_, meshes) in VehicleGraphicsResources)
-        foreach (var resources in meshes)
-            resources.Dispose();
+            foreach (var resources in meshes)
+                resources.Dispose();
+
         VehicleGraphicsResources.Clear();
     }
 
@@ -422,6 +436,7 @@ internal sealed unsafe class ParkRenderResources : IDisposable
         TreeSceneryGraphicsResources.Clear();
         foreach (var resources in RideEntranceModelResources)
             resources.Dispose();
+
         RideEntranceModelResources.Clear();
         DisposeVehicleResources();
         WaterGraphicsResources?.Dispose();

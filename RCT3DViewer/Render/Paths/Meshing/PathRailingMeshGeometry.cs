@@ -11,11 +11,13 @@ internal sealed class PathRailingMeshGeometry : IPathGeometryWriter
     private readonly List<RenderRegionIndexRange> regions = new();
     private readonly List<TrackVertex> vertices = new();
     private readonly List<uint> indices = new();
+
     private RenderRegionCoordinate region;
     private int firstVertex;
     private int firstIndex;
 
     public TrackRgba8 Color { get; set; } = TrackRgba8.White;
+
 
     public void BeginRegion(RenderRegionCoordinate value)
     {

@@ -9,6 +9,7 @@ internal sealed class PathMeshBuilder(PathMaterialLibrary materials, PathSurface
 {
     private readonly Dictionary<uint, PathTypeGeometryBuilder> buildersByRailingIdHash = new();
 
+
     public static RCTTilePathData[] GetVisibleSurfaces(PathMaterialLibrary materials, ReadOnlySpan<RCTTilePathData> paths, ReadOnlySpan<RCTTileSurfaceData> surfaces, int mapWidth, int mapHeight)
     {
         if (surfaces.Length < checked(mapWidth * mapHeight))
@@ -16,6 +17,7 @@ internal sealed class PathMeshBuilder(PathMaterialLibrary materials, PathSurface
 
         var builders = new Dictionary<uint, PathTypeGeometryBuilder>();
         var visible = new List<RCTTilePathData>();
+
         foreach (var path in paths) {
             if ((uint)path.TileX >= (uint)mapWidth || (uint)path.TileY >= (uint)mapHeight)
                 throw new InvalidDataException($"OpenRCT2 returned a path outside the {mapWidth}x{mapHeight} map.");

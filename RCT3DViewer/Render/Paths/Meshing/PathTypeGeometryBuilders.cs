@@ -12,10 +12,10 @@ internal abstract class PathTypeGeometryBuilder(PathMaterialLibrary materials)
     private const float RailHeight = 0.62f;
     private const float RailThickness = 0.045f;
     private const float RailPostHalfWidth = 0.055f;
-    public const float SupportHalfWidth = 0.075f;
+    //public const float SupportHalfWidth = 0.075f;
     public const float CornerInset = WorldUnits.TileSize * 4.0f / 32.0f;
-    public const float SupportBaseHalfWidth = 0.24f;
-    public const float SupportBaseHeight = 0.18f;
+    //public const float SupportBaseHalfWidth = 0.24f;
+    //public const float SupportBaseHeight = 0.18f;
     protected const float ElevatedPlatformTopOffset = 0.002f;
     private const float CornerHeightScale = 1.5f;
     protected const float HeightEpsilon = 0.0001f;
@@ -24,6 +24,8 @@ internal abstract class PathTypeGeometryBuilder(PathMaterialLibrary materials)
     public const byte DirectionNorth = 1;
     public const byte DirectionEast = 2;
     public const byte DirectionSouth = 3;
+
+    protected static readonly TrackRgba8 QueueRailing_Color = new(218, 223, 224, 255);
 
     private static readonly byte[] expectedSurfaceSlopeByPathDirection = [12, 9, 3, 6];
 
@@ -38,11 +40,11 @@ internal abstract class PathTypeGeometryBuilder(PathMaterialLibrary materials)
     protected virtual float GetSupportTopHeight(RCTTilePathData path) =>
         GetPathHeight(path, (path.TileX + 0.5f) * WorldUnits.TileSize, (path.TileY + 0.5f) * WorldUnits.TileSize);
 
-    protected virtual uint GetRailingMaterial(RCTTilePathData path) => Materials.GetRailingLayer(path.RailingsIdHash);
+    //protected virtual uint GetRailingMaterial(RCTTilePathData path) => Materials.GetRailingLayer(path.RailingsIdHash);
 
-    protected virtual TrackRgba8 GetRailingColor(RCTTilePathData path) => TrackRgba8.White;
+    //protected virtual TrackRgba8 GetRailingColor(RCTTilePathData path) => TrackRgba8.White;
 
-    protected virtual TrackRgba8 GetSupportColor(RCTTilePathData path) => GetRailingColor(path);
+    //protected virtual TrackRgba8 GetSupportColor(RCTTilePathData path) => GetRailingColor(path);
 
     public bool ShouldDrawSurface(RCTTilePathData path, RCTTileSurfaceData surface) =>
         DrawSurfaceOverPlatform || !ShouldDrawSupports(path, surface);
@@ -61,7 +63,7 @@ internal abstract class PathTypeGeometryBuilder(PathMaterialLibrary materials)
         if (!Materials.HasVisibleRailings(path.RailingsIdHash)
             || !(path.IsQueue || path.IsSloped || path.BaseZ != surface.BaseZ || surface.SlopeFlags != 0)) return;
 
-        geometry.Color = GetRailingColor(path);
+        //geometry.Color = GetRailingColor(path);
         AddRailings(path, geometry);
     }
 
@@ -81,7 +83,7 @@ internal abstract class PathTypeGeometryBuilder(PathMaterialLibrary materials)
             supportBaseHeight = highestObstacleTop;
         }
 
-        geometry.Color = GetSupportColor(path);
+        //geometry.Color = GetSupportColor(path);
         AddSupports(path, surface, geometry, supportStations, supportBaseHeight);
     }
 
@@ -391,6 +393,7 @@ internal static class PathGeometryBuilderResolver
     private static readonly uint BambooBrownHash = TerrainMaterialLibrary.HashObjectId(BrownBambooPathGeometryBuilder.ObjectId);
     private static readonly uint LegacyBambooBlackHash = TerrainMaterialLibrary.HashObjectId("rct2.railings.bambooblack");
     private static readonly uint LegacyBambooBrownHash = TerrainMaterialLibrary.HashObjectId("rct2.railings.bamboobrown");
+
 
     public static PathTypeGeometryBuilder Resolve(PathMaterialLibrary materials, uint railingsIdHash)
     {

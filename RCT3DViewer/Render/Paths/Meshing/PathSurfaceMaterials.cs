@@ -36,6 +36,7 @@ internal sealed class PathSurfaceMaterials
         var catalog = PathSurfaceCatalog.Load(textureRoot);
         var requested = new HashSet<(uint SurfaceIdHash, int SpriteIndex)>();
         var invalid = new HashSet<(uint SurfaceIdHash, byte Edges, byte Corners, bool IsQueue)>();
+
         foreach (var path in paths) {
             if (PathSurfaceVariant.TryGetSpriteIndex(path, out var spriteIndex))
                 requested.Add((path.SurfaceIdHash, spriteIndex));
@@ -56,6 +57,7 @@ internal sealed class PathSurfaceMaterials
             var builder = new MaterialLibraryBuilder();
             var added = 0u;
             var descriptorIndex = checked((uint)arrays.Count);
+
             foreach (var key in surface) {
                 if (!catalog.TryGetVariant(key.SurfaceIdHash, key.SpriteIndex, out var texturePath)) {
                     Log.Warning("Missing path texture for surface {SurfaceIdHash:X8}, sprite {SpriteIndex:D2}; using missing texture", key.SurfaceIdHash, key.SpriteIndex);

@@ -10,9 +10,10 @@ internal sealed class WoodenPathGeometryBuilder(PathMaterialLibrary materials) :
 {
     private const float BeamHalfWidth = 0.08f;
 
+    private static readonly TrackRgba8 WoodColor = new(148, 101, 55, 255);
+
     protected override bool CanBuildAboveObstacles => true;
 
-    protected override TrackRgba8 GetRailingColor(RCTTilePathData path) => new(148, 101, 55, 255);
 
     protected override float GetSupportTopHeight(RCTTilePathData path) =>
         path.BaseZ * WorldUnits.HeightPerBaseUnit + ElevatedPlatformTopOffset - ElevatedPlatformThickness
@@ -30,6 +31,8 @@ internal sealed class WoodenPathGeometryBuilder(PathMaterialLibrary materials) :
         var bottom = MathF.Ceiling((supportBaseHeight ?? terrainBottom) / shortHeight) * shortHeight;
         var top = path.BaseZ * WorldUnits.HeightPerBaseUnit + ElevatedPlatformTopOffset - ElevatedPlatformThickness;
         if (bottom >= top + (path.IsSloped ? shortHeight : 0f)) return;
+
+        geometry.Color = WoodColor;
 
         var wholeSegments = (int)MathF.Floor((top - bottom) / shortHeight);
         if (wholeSegments >= 1 && bottom / WorldUnits.HeightPerBaseUnit % 4 >= 2) {
@@ -62,6 +65,8 @@ internal sealed class WoodenPathGeometryBuilder(PathMaterialLibrary materials) :
 
     protected override void AddRailingEdge(RCTTilePathData path, byte direction, Vector3 start, Vector3 end, float baseHeight, PathRailingMeshGeometry geometry)
     {
+        geometry.Color = path.IsQueue ? QueueRailing_Color : WoodColor;
+
         BuildRailingEdge(path, direction, start, end, baseHeight, 3, geometry);
     }
 

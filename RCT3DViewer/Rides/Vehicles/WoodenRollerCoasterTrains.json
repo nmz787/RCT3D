@@ -3,7 +3,12 @@
     {
       "model": "WoodenRollerCoasterTrains/mesh.glb",
       "localOffset": 0.00,
-      "cameraOffset": 1.10
+      "cameraOffsets": [
+        [ -0.38, 1.10,  0.2 ],
+        [  0.38, 1.10,  0.2 ],
+        [ -0.38, 1.10, -0.6 ],
+        [  0.38, 1.10, -0.6 ]
+      ]
     }
   ]
 }

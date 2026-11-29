@@ -8,7 +8,9 @@ internal sealed class TreeSceneryAssetLibrary
 {
     private readonly IReadOnlyDictionary<uint, SceneryModelDefinition> _modelsByObjectIdHash;
     private readonly Dictionary<uint, SceneryModelAsset> _loadedModelsByObjectIdHash = new();
+
     public VegetationBuilder Vegetation { get; }
+
 
     private TreeSceneryAssetLibrary(
         IReadOnlyDictionary<uint, SceneryModelDefinition> modelsByObjectIdHash,
@@ -24,6 +26,7 @@ internal sealed class TreeSceneryAssetLibrary
         var rootDirectory = modelDirectory + Path.DirectorySeparatorChar;
         var manifestPath = Path.Combine(modelDirectory, "scenery.json");
         using var manifest = JsonDocument.Parse(File.ReadAllText(manifestPath));
+
         if (manifest.RootElement.ValueKind != JsonValueKind.Object)
             throw new InvalidDataException("Scenery manifest root must be an object keyed by object identifier.");
 
@@ -31,6 +34,7 @@ internal sealed class TreeSceneryAssetLibrary
         foreach (var entry in manifest.RootElement.EnumerateObject()) {
             if (string.IsNullOrWhiteSpace(entry.Name))
                 throw new InvalidDataException("Scenery manifest object identifiers must not be empty.");
+
             if (entry.Value.ValueKind != JsonValueKind.Object)
                 throw new InvalidDataException($"Scenery manifest entry '{entry.Name}' must be an object.");
 
@@ -46,6 +50,7 @@ internal sealed class TreeSceneryAssetLibrary
             if (entry.Value.TryGetProperty("offset", out var offsetElement)) {
                 if (offsetElement.ValueKind != JsonValueKind.Array || offsetElement.GetArrayLength() != 3)
                     throw new InvalidDataException($"Scenery model offset for '{entry.Name}' must contain three numbers.");
+
                 offset = new Vector3(offsetElement[0].GetSingle(), offsetElement[1].GetSingle(), offsetElement[2].GetSingle());
                 if (!float.IsFinite(offset.X) || !float.IsFinite(offset.Y) || !float.IsFinite(offset.Z))
                     throw new InvalidDataException($"Scenery model offset for '{entry.Name}' must be finite.");
@@ -63,8 +68,8 @@ internal sealed class TreeSceneryAssetLibrary
         return new TreeSceneryAssetLibrary(modelsByObjectIdHash, new VegetationBuilder(textureDirectory));
     }
 
-    public bool TryGetModelDefinition(uint objectIdHash, out SceneryModelDefinition definition) =>
-        _modelsByObjectIdHash.TryGetValue(objectIdHash, out definition!);
+    //public bool TryGetModelDefinition(uint objectIdHash, out SceneryModelDefinition definition) =>
+    //    _modelsByObjectIdHash.TryGetValue(objectIdHash, out definition!);
 
     public bool TryLoadModel(uint objectIdHash, out SceneryModelAsset asset)
     {

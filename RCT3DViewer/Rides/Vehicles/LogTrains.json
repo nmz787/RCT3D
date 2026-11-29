@@ -1,0 +1,23 @@
+{
+  "cars": [
+    {
+      "model": "LogTrains/car1.glb",
+      "localOffset": 0.00,
+      "cameraOffsets": [
+        [ -0.28, 0.9, -0.26 ],
+        [  0.28, 0.9, -0.26 ]
+      ]
+    },
+    {
+      "model": "LogTrains/car2.glb",
+      "localOffset": 0.00,
+      "cameraOffsets": [
+        [ -0.28, 0.9, -0.26 ],
+        [  0.28, 0.9, -0.26 ]
+      ]
+    },
+    {
+      "paintStyle": 1
+    }
+  ]
+}

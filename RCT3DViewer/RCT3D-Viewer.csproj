@@ -27,6 +27,7 @@
     <PackageReference Include="Serilog" Version="4.3.0" />
     <PackageReference Include="Serilog.Extensions.Hosting" Version="10.0.0" />
     <PackageReference Include="Serilog.Sinks.Console" Version="6.0.0" />
+    <PackageReference Include="Serilog.Sinks.File" Version="7.0.0" />
     <PackageReference Include="SharpGLTF.Toolkit" Version="1.0.5" />
     <PackageReference Include="Silk.NET.Vulkan" Version="2.23.0" />
     <PackageReference Include="Silk.NET.Vulkan.Extensions.KHR" Version="2.23.0" />
@@ -36,15 +37,20 @@
     <PackageReference Include="StbImageSharp" Version="2.30.15" />
   </ItemGroup>
 
-  <Target Name="CompileShadersAtBuildTime" BeforeTargets="BeforeBuild">
+  <Target Name="CompileShadersAtBuildTime" BeforeTargets="AssignTargetPaths">
     <Message Importance="High" Text="Executing Build-Time Shader Compilation via ShaderCompiler project..." />
-
-    <!-- 1. Force-build the compiler utility project first -->
     <MSBuild Projects="../ShaderCompiler/ShaderCompiler.csproj" Targets="Build" />
 
-    <!-- 2. Run tool WITH explicit WorkingDirectory pointing to the tool folder. -->
-    <!-- Pass the Shaders folder and the output Shaders folder; the tool will enumerate all .slang files. -->
-    <Exec Command="dotnet run -c Debug -- ../RCT3DViewer/Shaders $(ProjectDir)$(OutDir)Shaders" WorkingDirectory="../ShaderCompiler" ContinueOnError="WarnAndContinue" />
+    <PropertyGroup>
+      <CompiledShadersDir>$(IntermediateOutputPath)Shaders</CompiledShadersDir>
+    </PropertyGroup>
+
+    <Exec Command="dotnet run -c Debug -- ../RCT3DViewer/Shaders &quot;$(MSBuildProjectDirectory)\$(CompiledShadersDir)&quot;" WorkingDirectory="../ShaderCompiler" ContinueOnError="WarnAndContinue" />
+
+    <ItemGroup>
+      <CompiledShaderFiles Include="$(CompiledShadersDir)\**\*" />
+      <None Include="@(CompiledShaderFiles)" Link="Shaders\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    </ItemGroup>
   </Target>
 
   <Target Name="ValidateOpenRCT2AdapterDll" BeforeTargets="BeforeBuild">

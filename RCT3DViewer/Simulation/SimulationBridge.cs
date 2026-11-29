@@ -426,25 +426,6 @@ public sealed class SimulationBridge : IDisposable
     }
 }
 
-public sealed record ParkSnapshot(
-    int Width,
-    int Height,
-    RCTTileSurfaceData[] SurfaceData,
-    RCTTilePathData[] PathData,
-    RCTTreeSceneryData[] TreeData,
-    RCTTrackElementData[] TrackData,
-    RCTRideEntranceData[] RideEntranceData,
-    RCTPaletteEntry[] PaletteData,
-    RCTTileObstacleData[] ObstacleData);
-
-public sealed record VehicleLookAheadSnapshot(
-    ushort EntityId, float NativeDistance, RCTVehiclePathSample Start, RCTVehiclePathSample End, float Amount);
-
-public sealed record VehicleSnapshot(
-    long Timestamp, ReadOnlyMemory<RCTVehicleData> Vehicles, VehicleLookAheadSnapshot? LookAhead = null);
-
-public sealed record VehicleSnapshotPair(VehicleSnapshot? Previous, VehicleSnapshot Current);
-
 internal enum NativePeepState : byte
 {
     QueuingFront = 2,
@@ -454,17 +435,3 @@ internal enum NativePeepState : byte
     Queuing = 6,
     EnteringRide = 7,
 }
-
-public sealed record PeepSnapshot(
-    ushort EntityId,
-    int X,
-    int Y,
-    int Z,
-    byte State,
-    ushort RideId,
-    byte StationIndex,
-    byte TrainIndex,
-    byte CarIndex,
-    byte SeatIndex,
-    ushort TrainHeadEntityId,
-    ushort VehicleEntityId);

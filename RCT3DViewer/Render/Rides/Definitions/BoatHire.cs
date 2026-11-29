@@ -17,7 +17,9 @@ internal sealed class BoatHire : RideDefinition
 
         SupportStyle = RideSupportStyle.None;
 
-        StationBuilder = new DefaultTrackStationBuilder();
+        StationBuilder = new DefaultTrackStationBuilder {
+            HasBottomPlatform = false,
+        };
     }
 
     protected override TrackPart GetTrackShape(RCTTrackElementData track)

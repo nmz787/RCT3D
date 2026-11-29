@@ -25,8 +25,3 @@ Development notes
 - ShadowUniforms exports four per-cascade shadowViewProjection matrices and separate shadowProjection matrices (including Vulkan Y flip and texel snapping), followed by cascadeSplits. Keep the C# and Slang uniform layouts synchronized.
 - PCSS blocker search uses mip-zero depth texel loads and the PCF receiver bias, averaging only actual blockers. World-space filter radii convert to UV space using half the absolute XY projection scale; no blockers produce a zero-radius comparison filter.
 - The native adapter normalizes exported vehicle swing for `useWoodenWildMouseSwing` cars to lean outward. Slide-mode cars (including dinghies and bobsleighs) retain their existing sign; track banking is unchanged.
-
-Next steps suggested by plan
-- Add a robust native distribution mechanism for libopenrct2, MoltenVK and Slang into CI and release artifacts.
-- Implement and centralize the full Vulkan renderer in Render/Renderer.cs with instancing and pinned GPU transform buffers.
-- Harden zero-allocation patterns by adding benchmarks and guard rails (Roslyn analyzer or runtime assertions).

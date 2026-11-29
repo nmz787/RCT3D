@@ -49,8 +49,10 @@ internal sealed class ParkScreen : IViewerScreen
 
     public void Load(string parkPath, float terrainSkirtFloor) => scene.LoadPark(parkPath, terrainSkirtFloor);
 
-    public void Activate(IInputContext input, ImGuiVulkanRenderer imgui) =>
-        this.input = new ParkInputController(input, camera, peepMode, imgui, scene.TogglePause, ui.ToggleDebug);
+    public void Activate(IInputContext inputContext, ImGuiVulkanRenderer imgui)
+    {
+        input = new ParkInputController(inputContext, camera, peepMode, imgui, scene.TogglePause, ui.ToggleDebug);
+    }
 
     public void Update(double deltaTime) => input?.Update(deltaTime);
 

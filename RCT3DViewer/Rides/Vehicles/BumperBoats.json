@@ -1,0 +1,9 @@
+{
+  "cars": [
+    {
+      "model": "rct2.ride.bboat/model.glb",
+      "localOffset": 0.0,
+      "cameraOffset": 0.8
+    }
+  ]
+}

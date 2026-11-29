@@ -8,7 +8,8 @@ namespace RCT3D.Render.Paths.Builders;
 
 internal abstract class BambooPathGeometryBuilder(PathMaterialLibrary materials, string objectId, TrackRgba8 railingColor) : PathTypeGeometryBuilder(materials)
 {
-    private readonly TrackRgba8 _railingColor = railingColor;
+    private const float SupportHalfWidth = 0.075f;
+
     private const int RailingRadialSegments = 5;
     private const int SupportRadialSegments = 6;
 
@@ -20,21 +21,21 @@ internal abstract class BambooPathGeometryBuilder(PathMaterialLibrary materials,
 
     protected override bool DrawSurfaceOverPlatform => false;
 
+
     protected override float GetSupportTopHeight(RCTTilePathData path)
     {
         GetSupportPositions(path, out var first, out var second);
-        return MathF.Max(GetPathHeight(path, first.X, first.Y), GetPathHeight(path, second.X, second.Y))
-            - ElevatedPlatformThickness;
+
+        var height1 = GetPathHeight(path, first.X, first.Y);
+        var height2 = GetPathHeight(path, second.X, second.Y);
+        return MathF.Max(height1, height2) - ElevatedPlatformThickness;
     }
-
-
-    protected override uint GetRailingMaterial(RCTTilePathData path) => Materials.GetRailingLayer(TerrainMaterialLibrary.HashObjectId(objectId));
-
-    protected override TrackRgba8 GetRailingColor(RCTTilePathData path) => _railingColor;
 
     protected override void AddRailingEdge(RCTTilePathData path, byte direction, Vector3 start, Vector3 end, float baseHeight, PathRailingMeshGeometry geometry)
     {
         if (!PrepareRailingEdge(path, direction, ref start, ref end, baseHeight)) return;
+        
+        geometry.Color = path.IsQueue ? QueueRailing_Color : railingColor;
 
         var bottomOffset = Vector3.UnitY * ElevatedPlatformThickness;
         var topOffset = Vector3.UnitY * RailHeight;
@@ -53,6 +54,9 @@ internal abstract class BambooPathGeometryBuilder(PathMaterialLibrary materials,
         PathSupportStationRegistry supportStations, float? supportBaseHeight)
     {
         GetSupportPositions(path, out var first, out var second);
+
+        geometry.Color = railingColor;
+
         AddSupportPole(path, surface, first, geometry, supportStations);
         AddSupportPole(path, surface, second, geometry, supportStations);
     }
@@ -73,7 +77,8 @@ internal abstract class BambooPathGeometryBuilder(PathMaterialLibrary materials,
 
     protected override void AddElevatedPlatformSlab(RCTTilePathData path, PathMeshGeometry geometry)
     {
-        BuildElevatedPlatformSlab(path, geometry, GetRailingMaterial(path));
+        var material = Materials.GetRailingLayer(TerrainMaterialLibrary.HashObjectId(objectId));
+        BuildElevatedPlatformSlab(path, geometry, material);
     }
 
     private void AddSupportPole(

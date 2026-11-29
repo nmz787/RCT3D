@@ -5,6 +5,7 @@ using RCT3D.Render.Rides;
 using RCT3D.Render.Rides.Entrances;
 using RCT3D.Render.Rides.Supports;
 using RCT3D.Render.Rides.Tracks;
+using RCT3D.Render.Rides.Vehicle;
 using RCT3D.Render.Scenery;
 using RCT3D.Render.Terrain;
 using RCT3D.Simulation;

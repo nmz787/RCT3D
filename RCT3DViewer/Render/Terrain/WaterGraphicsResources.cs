@@ -1,3 +1,4 @@
+using RCT3D.Render.Shaders;
 using Silk.NET.Vulkan;
 using System.Runtime.InteropServices;
 using Buffer = Silk.NET.Vulkan.Buffer;

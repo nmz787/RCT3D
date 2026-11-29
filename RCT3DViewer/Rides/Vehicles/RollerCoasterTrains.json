@@ -3,12 +3,22 @@
     {
       "model": "RollerCoasterTrains/car1.glb",
       "localOffset": 0.00,
-      "cameraOffset": 1.10
+      "cameraOffsets": [
+        [ -0.22, 1.0,  0.1 ],
+        [  0.22, 1.0,  0.1 ],
+        [ -0.22, 1.0, -0.5 ],
+        [  0.22, 1.0, -0.5 ]
+      ]
     },
     {
       "model": "RollerCoasterTrains/car2.glb",
       "localOffset": 0.00,
-      "cameraOffset": 1.10
+      "cameraOffsets": [
+        [ -0.22, 1.0, 0.1 ],
+        [ 0.22, 1.0, 0.1 ],
+        [ -0.22, 1.0, -0.5 ],
+        [ 0.22, 1.0, -0.5 ]
+      ]
     }
   ]
 }

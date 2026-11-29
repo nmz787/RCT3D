@@ -10,10 +10,12 @@ internal sealed unsafe partial class PathSurfaceGraphicsResources : IDisposable
 {
     // Must match both path shaders' descriptor array lengths.
     public const uint DescriptorCapacity = 64;
+
     private readonly VulkanDeviceContext context;
     private readonly CommandPool commandPool;
     private readonly uint[] layerCounts;
     private readonly List<(Image Image, DeviceMemory Memory, ImageView View)> images = [];
+
     private DescriptorSetLayout textureLayout;
     private DescriptorPool pool;
     private Sampler sampler;
@@ -31,52 +33,68 @@ internal sealed unsafe partial class PathSurfaceGraphicsResources : IDisposable
     public Buffer IndexBuffer => indexBuffer;
     public uint IndexCount { get; private set; }
 
+
     public PathSurfaceGraphicsResources(PathSurfaceMaterials materials, VulkanDeviceContext context, RenderPass renderPass,
         RenderPass shadowRenderPass, DescriptorSetLayout uniformDescriptorSetLayout, CommandPool commandPool, uint colorAttachmentCount = 3)
     {
         ArgumentNullException.ThrowIfNull(materials);
         ArgumentNullException.ThrowIfNull(context);
+
         this.context = context;
         this.commandPool = commandPool;
         layerCounts = materials.Arrays.Select(a => checked((uint)a.LayerCount)).ToArray();
+
         try {
             Validate(materials);
             CreateTextures(materials);
             CreateLayouts(uniformDescriptorSetLayout);
             Pipeline = CreatePipeline(renderPass, PipelineLayout, false, false, colorAttachmentCount);
+
             if (context.SupportsWireframe)
                 WireframePipeline = CreatePipeline(renderPass, PipelineLayout, false, true, colorAttachmentCount);
+
             ShadowPipeline = CreatePipeline(shadowRenderPass, ShadowPipelineLayout, true, false, 0);
         }
-        catch { Dispose(); throw; }
+        catch {
+            Dispose();
+            throw;
+        }
     }
 
     private void Validate(PathSurfaceMaterials materials)
     {
         if (!context.SupportsPathTextureNonUniformIndexing)
             throw new NotSupportedException("Path rendering requires Vulkan 1.2 sampled-image non-uniform indexing.");
+
         if (commandPool.Handle == 0) throw new ArgumentException("A valid command pool is required.", nameof(commandPool));
+
         if (materials.Arrays.Count == 0 || materials.Arrays.Count > DescriptorCapacity)
             throw new InvalidOperationException($"Park needs {materials.Arrays.Count} path surface arrays; capacity is {DescriptorCapacity}, including fallback.");
+        
         context.Api.GetPhysicalDeviceProperties(context.PhysicalDevice, out var properties);
         var limits = properties.Limits;
+
         // Uniform layout includes four fragment-visible UBOs, even when shaders do not use all of them.
         if (limits.MaxPerStageDescriptorSampledImages < DescriptorCapacity * 3 || limits.MaxDescriptorSetSampledImages < DescriptorCapacity * 3 ||
             limits.MaxPerStageDescriptorSamplers < 1 || limits.MaxDescriptorSetSamplers < 1 || limits.MaxPerStageResources < DescriptorCapacity * 3 + 5 ||
             limits.MaxPerStageDescriptorUniformBuffers < 4 || limits.MaxDescriptorSetUniformBuffers < 4 || limits.MaxBoundDescriptorSets < 2)
             throw new NotSupportedException("Vulkan descriptor limits are insufficient for path rendering: 192 sampled images, one sampler, and four uniform buffers.");
+        
         foreach (var array in materials.Arrays) {
             if (array.Width != 32 || array.Height != 32 || array.LayerCount < 1 || array.LayerCount > limits.MaxImageArrayLayers ||
                 array.ColorPixels.Length != array.NormalPixels.Length || array.ColorPixels.Length != array.SpecularPixels.Length ||
                 array.ColorPixels.Length != checked(array.Width * array.Height * 4 * array.LayerCount))
                 throw new InvalidDataException("Invalid or unsupported path texture-array dimensions or layer count.");
         }
+
         foreach (var format in new[] { Format.R8G8B8A8Srgb, Format.R8G8B8A8Unorm }) {
             context.Api.GetPhysicalDeviceFormatProperties(context.PhysicalDevice, format, out var props);
             if ((props.OptimalTilingFeatures & FormatFeatureFlags.SampledImageBit) == 0)
                 throw new NotSupportedException($"Path texture format {format} cannot be sampled.");
+
             var result = context.Api.GetPhysicalDeviceImageFormatProperties(context.PhysicalDevice, format, ImageType.Type2D, ImageTiling.Optimal,
                 ImageUsageFlags.TransferDstBit | ImageUsageFlags.SampledBit, 0, out var imageProps);
+            
             if (result != Result.Success || imageProps.MaxExtent.Width < 32 || imageProps.MaxExtent.Height < 32 || imageProps.MaxMipLevels < 6 ||
                 (imageProps.SampleCounts & SampleCountFlags.Count1Bit) == 0 ||
                 materials.Arrays.Any(a => a.LayerCount > imageProps.MaxArrayLayers || (ulong)a.LayerCount * 5460 > imageProps.MaxResourceSize))
@@ -89,19 +107,27 @@ internal sealed unsafe partial class PathSurfaceGraphicsResources : IDisposable
         ObjectDisposedException.ThrowIf(disposed, this);
         ArgumentNullException.ThrowIfNull(vertices);
         ArgumentNullException.ThrowIfNull(indices);
+
         foreach (var vertex in vertices) {
             if (vertex.DescriptorIndex >= layerCounts.Length || vertex.Layer >= layerCounts[vertex.DescriptorIndex])
                 throw new ArgumentException("A path vertex references an invalid descriptor or layer.", nameof(vertices));
         }
-        if (indices.Any(i => i >= vertices.Length)) throw new ArgumentOutOfRangeException(nameof(indices));
+
+        if (indices.Any(i => i >= vertices.Length))
+            throw new ArgumentOutOfRangeException(nameof(indices));
+
         ClearMesh();
         if (vertices.Length == 0 || indices.Length == 0) return;
+
         try {
             Upload(vertices, BufferUsageFlags.VertexBufferBit, out vertexBuffer, out vertexMemory);
             Upload(indices, BufferUsageFlags.IndexBufferBit, out indexBuffer, out indexMemory);
             IndexCount = (uint)indices.Length;
         }
-        catch { ClearMesh(); throw; }
+        catch {
+            ClearMesh();
+            throw;
+        }
     }
 
     public void BindVisible(CommandBuffer commandBuffer, DescriptorSet uniforms, bool wireframe = false)
@@ -120,18 +146,23 @@ internal sealed unsafe partial class PathSurfaceGraphicsResources : IDisposable
     public void DrawRange(CommandBuffer commandBuffer, uint firstIndex, uint indexCount)
     {
         ObjectDisposedException.ThrowIf(disposed, this);
+
         if (firstIndex > IndexCount || indexCount > IndexCount - firstIndex)
             throw new ArgumentOutOfRangeException(nameof(indexCount));
+
         if (indexCount != 0) context.Api.CmdDrawIndexed(commandBuffer, indexCount, 1, firstIndex, 0, 0);
     }
 
     private void Bind(CommandBuffer commandBuffer, DescriptorSet uniforms, Pipeline pipeline, PipelineLayout layout)
     {
         ObjectDisposedException.ThrowIf(disposed, this);
+
         if (IndexCount == 0) throw new InvalidOperationException("No path mesh has been uploaded.");
+
         var sets = stackalloc DescriptorSet[2] { uniforms, DescriptorSet };
         var buffer = vertexBuffer;
         ulong offset = 0;
+
         context.Api.CmdBindPipeline(commandBuffer, PipelineBindPoint.Graphics, pipeline);
         context.Api.CmdBindDescriptorSets(commandBuffer, PipelineBindPoint.Graphics, layout, 0, 2, sets, 0, null);
         context.Api.CmdBindVertexBuffers(commandBuffer, 0, 1, &buffer, &offset);
@@ -150,13 +181,24 @@ internal sealed unsafe partial class PathSurfaceGraphicsResources : IDisposable
 
     private void AllocateBuffer(ulong size, BufferUsageFlags usage, out Buffer buffer, out DeviceMemory memory)
     {
-        var vk = context.Api; var device = context.LogicalDevice; buffer = default; memory = default;
+        var vk = context.Api;
+        var device = context.LogicalDevice;
+        buffer = default;
+        memory = default;
+
         try {
-            var info = new BufferCreateInfo { SType = StructureType.BufferCreateInfo, Size = size, Usage = usage, SharingMode = SharingMode.Exclusive };
+            var info = new BufferCreateInfo {
+                SType = StructureType.BufferCreateInfo,
+                Size = size,
+                Usage = usage,
+                SharingMode = SharingMode.Exclusive,
+            };
+
             Check(vk.CreateBuffer(device, in info, null, out buffer), "create path buffer");
             vk.GetBufferMemoryRequirements(device, buffer, out var req);
             var alloc = new MemoryAllocateInfo { SType = StructureType.MemoryAllocateInfo, AllocationSize = req.Size,
                 MemoryTypeIndex = context.FindMemoryType(req.MemoryTypeBits, MemoryPropertyFlags.HostVisibleBit | MemoryPropertyFlags.HostCoherentBit) };
+            
             Check(vk.AllocateMemory(device, in alloc, null, out memory), "allocate path buffer");
             Check(vk.BindBufferMemory(device, buffer, memory, 0), "bind path buffer");
         }
@@ -169,12 +211,19 @@ internal sealed unsafe partial class PathSurfaceGraphicsResources : IDisposable
 
     private void ClearMesh()
     {
-        var vk = context.Api; var device = context.LogicalDevice;
+        var vk = context.Api;
+        var device = context.LogicalDevice;
+
         if (vertexBuffer.Handle != 0) vk.DestroyBuffer(device, vertexBuffer, null);
         if (indexBuffer.Handle != 0) vk.DestroyBuffer(device, indexBuffer, null);
         if (vertexMemory.Handle != 0) vk.FreeMemory(device, vertexMemory, null);
         if (indexMemory.Handle != 0) vk.FreeMemory(device, indexMemory, null);
-        vertexBuffer = default; indexBuffer = default; vertexMemory = default; indexMemory = default; IndexCount = 0;
+
+        vertexBuffer = default;
+        indexBuffer = default;
+        vertexMemory = default;
+        indexMemory = default;
+        IndexCount = 0;
     }
 
     private static void Check(Result result, string operation)
@@ -186,8 +235,12 @@ internal sealed unsafe partial class PathSurfaceGraphicsResources : IDisposable
     {
         if (disposed) return;
         disposed = true;
-        var vk = context.Api; var device = context.LogicalDevice;
+
+        var vk = context.Api;
+        var device = context.LogicalDevice;
+
         ClearMesh();
+
         if (Pipeline.Handle != 0) vk.DestroyPipeline(device, Pipeline, null);
         if (WireframePipeline.Handle != 0) vk.DestroyPipeline(device, WireframePipeline, null);
         if (ShadowPipeline.Handle != 0) vk.DestroyPipeline(device, ShadowPipeline, null);
@@ -195,11 +248,13 @@ internal sealed unsafe partial class PathSurfaceGraphicsResources : IDisposable
         if (ShadowPipelineLayout.Handle != 0) vk.DestroyPipelineLayout(device, ShadowPipelineLayout, null);
         if (pool.Handle != 0) vk.DestroyDescriptorPool(device, pool, null);
         if (sampler.Handle != 0) vk.DestroySampler(device, sampler, null);
+
         foreach (var image in images) {
             vk.DestroyImageView(device, image.View, null);
             vk.DestroyImage(device, image.Image, null);
             vk.FreeMemory(device, image.Memory, null);
         }
+
         if (textureLayout.Handle != 0) vk.DestroyDescriptorSetLayout(device, textureLayout, null);
     }
 }

@@ -13,9 +13,11 @@ internal sealed class PathSurfaceCatalog
     {
         var pathDirectory = Path.Combine(textureRoot, "path");
         var directories = new Dictionary<uint, string>();
+
         foreach (var directory in Directory.EnumerateDirectories(pathDirectory)) {
             var objectId = Path.GetFileName(directory);
             var hash = MaterialLibraryBuilder.HashObjectId(objectId);
+
             if (!directories.TryAdd(hash, directory))
                 throw new InvalidDataException($"Path surface object identifier hash collision: {objectId}");
         }
@@ -27,6 +29,7 @@ internal sealed class PathSurfaceCatalog
     {
         if (spriteIndex is > 0 and <= 51 && directories.TryGetValue(surfaceIdHash, out var directory)) {
             var candidate = Path.Combine(directory, $"{spriteIndex:D2}.png");
+
             if (File.Exists(candidate)) {
                 texturePath = candidate;
                 return true;

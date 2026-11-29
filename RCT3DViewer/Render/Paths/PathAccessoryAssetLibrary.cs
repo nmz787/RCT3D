@@ -17,6 +17,7 @@ internal sealed class PathAccessoryAssetLibrary(IReadOnlyDictionary<uint, PathAc
     {
         var pathDirectory = Path.Combine(Path.GetFullPath(assetDirectory), "Path");
         var models = new Dictionary<uint, PathAccessoryModelDefinition>();
+
         foreach (var directory in Directory.EnumerateDirectories(pathDirectory)) {
             var objectId = Path.GetFileName(directory);
             if (string.IsNullOrWhiteSpace(objectId))

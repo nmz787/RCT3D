@@ -142,6 +142,7 @@ public sealed unsafe class LibOpenRCT2 : IDisposable
     private readonly GetLastErrorDelegate _getLastError;
     private readonly ShutdownDelegate _shutdown;
     private readonly string _libraryPath;
+
     private IntPtr _context;
     private bool _disposed;
 
@@ -202,6 +203,7 @@ public sealed unsafe class LibOpenRCT2 : IDisposable
             var initialize = Bind<InitializeDelegate>("rct3d_openrct2_initialize");
             if (Marshal.SizeOf<RCTVehiclePathSample>() != 28)
                 throw new InvalidOperationException("RCTVehiclePathSample must be 28 bytes to match the OpenRCT2 adapter ABI.");
+
             _loadPark = Bind<LoadParkDelegate>("rct3d_openrct2_load_park");
             _getMapDimensions = Bind<GetMapDimensionsDelegate>("rct3d_openrct2_get_map_dimensions");
             _copySurfaceData = Bind<CopySurfaceDataDelegate>("rct3d_openrct2_copy_surface_data");
@@ -346,11 +348,15 @@ public sealed unsafe class LibOpenRCT2 : IDisposable
     public RCTVehiclePathSample[] ReadVehiclePathSamples()
     {
         ThrowIfFailed(_getVehiclePathSampleCount(_context, out var count));
+
         if (count > int.MaxValue)
             throw new InvalidOperationException($"OpenRCT2 returned too many vehicle path samples: {count}.");
+
         var samples = new RCTVehiclePathSample[(int)count];
+
         fixed (RCTVehiclePathSample* pointer = samples)
             ThrowIfFailed(_copyVehiclePathSamples(_context, pointer, count));
+
         return samples;
     }
 
@@ -363,21 +369,21 @@ public sealed unsafe class LibOpenRCT2 : IDisposable
 
     public bool GetPauseState()
     {
-        int isPaused = 0;
+        var isPaused = 0;
         ThrowIfFailed(_getPauseState(_context, &isPaused));
         return isPaused != 0;
     }
 
     public bool TogglePause()
     {
-        int isPaused = 0;
+        var isPaused = 0;
         ThrowIfFailed(_togglePause(_context, &isPaused));
         return isPaused != 0;
     }
 
     public float GetTimeOfDayHours()
     {
-        float hours = 0.0f;
+        var hours = 0.0f;
         ThrowIfFailed(_getTimeOfDayHours(_context, &hours));
         return hours;
     }

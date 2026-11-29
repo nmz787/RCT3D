@@ -21,6 +21,9 @@ internal sealed class DefaultTrackStationBuilder : ITrackStationBuilder
     private const float RailingPostHalfSize = 0.03f;
 
 
+    public bool HasBottomPlatform {get; set;} = true;
+
+
     public void AddStationTile(
         RCTTrackElementType trackType,
         int tileX,
@@ -43,17 +46,19 @@ internal sealed class DefaultTrackStationBuilder : ITrackStationBuilder
             baseY,
             (tileY + 0.5f) * WorldUnits.TileSize);
 
-        // metal base
-        AddBox(
-            geometry,
-            center + Vector3.UnitY * (MetalPlatformThickness * 0.5f),
-            forward,
-            side,
-            halfTile,
-            halfTile,
-            MetalPlatformThickness * 0.5f,
-            MetalPlatformColor,
-            MetalPlatformSpecular);
+        if (HasBottomPlatform) {
+            // metal base
+            AddBox(
+                geometry,
+                center + Vector3.UnitY * (MetalPlatformThickness * 0.5f),
+                forward,
+                side,
+                halfTile,
+                halfTile,
+                MetalPlatformThickness * 0.5f,
+                MetalPlatformColor,
+                MetalPlatformSpecular);
+        }
 
         // wood left
         var leftWoodCenter = center

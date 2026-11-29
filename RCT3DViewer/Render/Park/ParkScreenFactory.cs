@@ -2,7 +2,7 @@ using Microsoft.Extensions.Logging;
 using RCT3D.Configuration;
 using RCT3D.Render.Paths;
 using RCT3D.Render.Paths.Meshing;
-using RCT3D.Render.Rides;
+using RCT3D.Render.Rides.Vehicle;
 using RCT3D.Render.Scenery;
 using RCT3D.Render.Terrain;
 using RCT3D.Simulation;

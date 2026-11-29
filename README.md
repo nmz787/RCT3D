@@ -4,6 +4,7 @@ RCT3DViewer is an experimental real-time 3D viewer for RollerCoaster Tycoon 1/2 
 
 ## Repository layout
 
+- `AssetExtractor` — Utility for extracting RCT sprites. 
 - `RCT3DViewer/` — .NET 10 application, Vulkan renderer, camera, terrain materials, shaders, and managed OpenRCT2 adapter bindings.
 - `ShaderCompiler/` — build-time Slang shader compiler utility.
 - `OpenRCT2/` — OpenRCT2 Git submodule, including the RCT3DViewer native adapter sources and the adapter binary expected by the application.

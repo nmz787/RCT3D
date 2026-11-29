@@ -15,9 +15,6 @@ internal sealed record GraphicsOptionsSettings
     public uint ShadowResolution { get; init; } = 2048;
     public float ShadowRadius { get; init; } = 128.0f;
 
-    public GraphicsOptionsSettings()
-    {
-    }
 
     public static GraphicsOptionsSettings Defaults { get; } = new();
 }
