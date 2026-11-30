@@ -63,7 +63,7 @@ internal static class ParkSnapshotVerification
             CheckMesh(paths.Surfaces.Vertices, paths.Surfaces.Indices, v => v.Position, "path surfaces");
             CheckMesh(paths.Supports.Vertices, paths.Supports.Indices, v => v.Position, "path supports");
             CheckMesh(paths.Railings.Vertices, paths.Railings.Indices, v => v.Position, "path railings");
-            _ = new PathNavigation(snapshot.PathData);
+            _ = new PathNavigation(snapshot.PathData, snapshot.SurfaceData, width, height, snapshot.RideEntranceData);
             Console.WriteLine("Building scenery, entrances, and vehicle models...");
             var accessories = new PathAccessoryMeshBuilder(assets.PathAccessories).Build(snapshot.PathData, width, height);
             var trees = new TreeSceneryMeshBuilder(assets.Trees).Build(snapshot.TreeData, width, height);

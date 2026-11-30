@@ -28,7 +28,9 @@ internal static class GeometryProbe
     private static readonly ITrackPartGenerator[] generators={new MarkerGeometry()};
     public static int Main(string[] args)
     {
-        if (args.Length > 0) return ControlsProbe.Run(args[0]);
+        if (args.Length > 0 && args[0].EndsWith("-controls")) return ControlsProbe.Run(args[0]);
+        if (args.Length > 0 && args[0] == "--native-movement") return MovementProbe.CheckNative();
+        MovementProbe.CheckNavigation();
         var single = new RCTTrackElementData {
             Part=RCTTrackElementType.DiagFlat, RideType=RCTRideType.SpiralRollerCoaster,
             TileX=5, TileY=5, BaseHeight=10, ClearanceHeight=12,
@@ -71,7 +73,51 @@ internal static class GeometryProbe
         geometry.DiscardCapturedGeometry(ranges[1]);geometry.EndRegion();var mesh=geometry.Build();Validate(mesh);
         if(mesh.Vertices.Length!=6||mesh.Indices.Length!=6||mesh.Indices.Max()!=5)throw new Exception("Discarding an invalid capture lost valid neighbors or failed to remap indices");
         Console.WriteLine("PASS: non-finite path rejected; invalid middle capture removed while both valid neighboring meshes survive with correct indices");
+        CheckTerrainNavigation();
         return 0;
+    }
+    // Check landing, slope sampling, and collision at path and entrance boundaries.
+    private static void CheckTerrainNavigation()
+    {
+        const float eyeHeight = 1.55f;
+        var terrain = Enumerable.Repeat(new RCTTileSurfaceData { BaseZ = 8 }, 6).ToArray();
+        var paths = new[] {
+            new RCTTilePathData { TileX = 1, TileY = 0, BaseZ = 8 },
+            new RCTTilePathData { TileX = 1, TileY = 1, BaseZ = 12 },
+        };
+        var navigation = new PathNavigation(paths, terrain, 3, 2);
+        var overhead = new Vector3(1.5f, 100f, 1.5f);
+        if (navigation.TrySnapToNearestPath(overhead, 4.5f, eyeHeight, out _)
+            || !navigation.TryPlaceOnTerrainBelow(overhead, eyeHeight, out var ground)
+            || ground.NodeIndex != -1 || Vector3.Distance(ground.Position, new(1.5f, 7.55f, 1.5f)) > 0.001f)
+            throw new Exception("High camera did not land directly on terrain at eye height");
+        foreach (var invalid in new[] { new Vector3(-1, 100, 1), new Vector3(9, 100, 1),
+            new Vector3(1, 5, 1), new Vector3(float.NaN, 100, 1) })
+            if (navigation.TryPlaceOnTerrainBelow(invalid, eyeHeight, out _))
+                throw new Exception("Terrain placement accepted an outside, underground, or non-finite camera");
+        if (!navigation.TryMove(ground, new(3, 0), eyeHeight, out var onPath) || onPath.NodeIndex != 0)
+            throw new Exception("Terrain walking did not connect to a level path");
+        if (!navigation.TryMove(onPath, new(3, 0), eyeHeight, out var offPath) || offPath.NodeIndex != -1)
+            throw new Exception("Could not leave a ground-level path for terrain");
+        if (!navigation.TrySnapToNearestPath(new(4.5f, 10.55f, 4.5f), 0.1f, eyeHeight, out var elevated)
+            || !navigation.TryMove(elevated, new(3, 0), eyeHeight, out var atEdge)
+            || atEdge.NodeIndex != 1 || atEdge.Position.X >= 6f)
+            throw new Exception("Walking off a raised path dropped the guest to the terrain");
+        navigation.TryPlaceOnTerrainBelow(new(1.5f, 100, 4.5f), eyeHeight, out var underBridge);
+        navigation.TryMove(underBridge, new(3, 0), eyeHeight, out var belowBridge);
+        if (belowBridge.NodeIndex != -1 || MathF.Abs(belowBridge.Position.Y - 7.55f) > 0.001f)
+            throw new Exception("Terrain walking jumped onto an elevated path");
+        terrain[0].NorthCornerHeight = terrain[0].EastCornerHeight = 1;
+        var sloped = new PathNavigation(Array.Empty<RCTTilePathData>(), terrain, 3, 2);
+        if (!sloped.TryPlaceOnTerrainBelow(overhead, eyeHeight, out var onSlope)
+            || MathF.Abs(onSlope.Position.Y - 8.3f) > 0.001f)
+            throw new Exception("Terrain placement ignored the rendered slope height");
+        sloped.TryMove(onSlope, new(0.75f, 0), eyeHeight, out var uphill);
+        if (MathF.Abs(uphill.Position.Y - 8.675f) > 0.001f)
+            throw new Exception("Terrain walking did not follow the rendered slope");
+        sloped.TryMove(offPath, new(20, 0), eyeHeight, out var border);
+        if (border.Position.X >= 9f) throw new Exception("Terrain walking escaped the map boundary");
+        Console.WriteLine("PASS: overhead terrain placement, slopes, map bounds, level path transitions, and elevated path separation");
     }
     // Check that every surviving triangle can still address the vertex array.
     private static void Validate(TrackMeshData mesh) {

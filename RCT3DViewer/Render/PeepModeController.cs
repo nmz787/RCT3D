@@ -17,6 +17,10 @@ internal sealed class PeepModeController(FlightCamera camera, ParkSceneControlle
     private const float WorldUnitsPerNativeHeightUnit = WorldUnits.HeightPerBaseUnit / 8.0f;
 
     private Task<ushort>? createPeepTask;
+    private Task? movePeepTask;
+    private PathPose pendingNativePose;
+    private PathPose lastAcceptedPose;
+    private ushort pendingMoveEntityId;
     private ushort? peepEntityId;
     private PathPose pathPose;
     private Task? enterRideTask;
@@ -145,8 +149,9 @@ internal sealed class PeepModeController(FlightCamera camera, ParkSceneControlle
             return;
         }
 
-        if (!navigation.TrySnapToNearestPath(camera.Position, PlacementRadius, EyeHeight, out pathPose)) {
-            statusMessage = "Move closer to a path to enter Peep Mode.";
+        if (!navigation.TrySnapToNearestPath(camera.Position, PlacementRadius, EyeHeight, out pathPose)
+            && !navigation.TryPlaceOnTerrainBelow(camera.Position, EyeHeight, out pathPose)) {
+            statusMessage = "Move above the park terrain or closer to a path to enter Peep Mode.";
             return;
         }
 
@@ -173,6 +178,7 @@ internal sealed class PeepModeController(FlightCamera camera, ParkSceneControlle
                 }
 
                 peepEntityId = createdId;
+                lastAcceptedPose = pathPose;
                 lastNativePosition = pathPose.Position;
                 nativeMoveElapsed = NativeMoveInterval;
                 statusMessage = null;
@@ -181,6 +187,26 @@ internal sealed class PeepModeController(FlightCamera camera, ParkSceneControlle
                 exitAfterCreation = false;
                 statusMessage = $"Could not enter Peep Mode: {ex.Message}";
             }
+        }
+
+        // The camera predicts movement locally. Restore the last accepted pose on a native rejection.
+        if (movePeepTask?.IsCompleted == true) {
+            try {
+                movePeepTask.GetAwaiter().GetResult();
+                if (peepEntityId == pendingMoveEntityId) {
+                    lastAcceptedPose = pendingNativePose;
+                    if (!rideInteractionActive) statusMessage = null;
+                }
+            }
+            catch (Exception error) {
+                if (peepEntityId == pendingMoveEntityId && !rideInteractionActive) {
+                    pathPose = lastAcceptedPose;
+                    camera.Position = pathPose.Position;
+                    lastNativePosition = pathPose.Position;
+                    statusMessage = "Cannot walk there: " + error.Message;
+                }
+            }
+            movePeepTask = null;
         }
 
         if (!peepEntityId.HasValue || createPeepTask is not null) return;
@@ -204,13 +230,16 @@ internal sealed class PeepModeController(FlightCamera camera, ParkSceneControlle
         }
 
         nativeMoveElapsed += Math.Max(deltaTime, 0.0f);
-        if (nativeMoveElapsed < NativeMoveInterval || Vector3.DistanceSquared(lastNativePosition, pathPose.Position) < 0.0001f)
+        // Keep one move in flight so each result can be matched to its requested pose.
+        if (movePeepTask is not null || nativeMoveElapsed < NativeMoveInterval || Vector3.DistanceSquared(lastNativePosition, pathPose.Position) < 0.0001f)
             return;
 
         nativeMoveElapsed = 0.0f;
         lastNativePosition = pathPose.Position;
         var native = ToNativePosition(pathPose.Position);
-        scene.Simulation.MovePeep(peepEntityId.Value, native.X, native.Y, native.Z, GetDirection(camera.HorizontalForward));
+        pendingNativePose = pathPose;
+        pendingMoveEntityId = peepEntityId.Value;
+        movePeepTask = scene.Simulation.MovePeepAsync(peepEntityId.Value, native.X, native.Y, native.Z, GetDirection(camera.HorizontalForward));
     }
 
     public void Exit()
@@ -288,6 +317,7 @@ internal sealed class PeepModeController(FlightCamera camera, ParkSceneControlle
             try {
                 completedControlTask.GetAwaiter().GetResult();
                 pathPose = exitPose;
+                lastAcceptedPose = exitPose;
                 camera.Position = exitPose.Position;
                 rideInteractionActive = false;
                 hasRidden = false;
@@ -395,9 +425,10 @@ internal sealed class PeepModeController(FlightCamera camera, ParkSceneControlle
         entrance.BaseHeight * WorldUnits.HeightPerBaseUnit + EyeHeight,
         (entrance.TileY + 0.5f) * WorldUnits.TileSize);
 
+    // Floor horizontal coordinates to keep positions just inside a tile on that tile.
     private static (int X, int Y, int Z) ToNativePosition(Vector3 cameraPosition) => (
-        (int)MathF.Round(cameraPosition.X * NativeUnitsPerWorldUnit),
-        (int)MathF.Round(cameraPosition.Z * NativeUnitsPerWorldUnit),
+        (int)MathF.Floor(cameraPosition.X * NativeUnitsPerWorldUnit),
+        (int)MathF.Floor(cameraPosition.Z * NativeUnitsPerWorldUnit),
         (int)MathF.Round((cameraPosition.Y - EyeHeight) / WorldUnitsPerNativeHeightUnit));
 
     private static byte GetDirection(Vector3 forward)

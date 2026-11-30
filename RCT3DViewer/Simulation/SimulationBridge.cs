@@ -168,22 +168,27 @@ public sealed class SimulationBridge : IDisposable
         return completion.Task;
     }
 
-    public void MovePeep(ushort entityId, int x, int y, int z, byte direction)
+    // Report native move rejection to the controller without failing the simulation loop.
+    public Task MovePeepAsync(ushort entityId, int x, int y, int z, byte direction)
     {
+        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         lock (sync) {
             ObjectDisposedException.ThrowIf(isDisposed, this);
-            if (!Volatile.Read(ref parkLoaded) || Volatile.Read(ref activePeepEntityId) != entityId) return;
+            if (!Volatile.Read(ref parkLoaded) || Volatile.Read(ref activePeepEntityId) != entityId)
+                return Task.FromException(new InvalidOperationException("The Peep Mode guest is not active."));
 
             requests.Add(openRCT2 => {
                 try {
                     openRCT2.MovePeep(entityId, x, y, z, direction);
                     Volatile.Write(ref peepSnapshot, ToPeepSnapshot(openRCT2.GetPeepData(entityId)));
+                    completion.TrySetResult();
                 }
                 catch (Exception ex) {
-                    Volatile.Write(ref simulationFailure, ex);
+                    completion.TrySetException(ex);
                 }
             });
         }
+        return completion.Task;
     }
 
     public Task EnterRideAsync(ushort entityId, ushort rideId, byte stationIndex)

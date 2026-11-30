@@ -130,7 +130,8 @@ internal sealed class ParkSceneController(
                     Water: WaterMeshData.Combine(terrain.Water, tracks.Water),
                     PathSurfaceMaterials: pathSurfaceMaterials,
                     Paths: pathMeshBuilder.Build(snapshot.PathData, snapshot.SurfaceData, occupancy, snapshot.Width, snapshot.Height),
-                    Navigation: new PathNavigation(snapshot.PathData),
+                    // Use the same terrain and entrance data for rendering and guest movement.
+                    Navigation: new PathNavigation(snapshot.PathData, snapshot.SurfaceData, snapshot.Width, snapshot.Height, snapshot.RideEntranceData),
                     PathAccessories: pathAccessoryMeshBuilder.Build(snapshot.PathData, snapshot.Width, snapshot.Height),
                     Trees: treeSceneryMeshBuilder.Build(snapshot.TreeData, snapshot.Width, snapshot.Height),
                     Tracks: tracks,
