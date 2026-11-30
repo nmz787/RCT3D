@@ -1,0 +1,26 @@
+--- a/src/rct3dviewer/Rct3DViewerAdapter.cpp
++++ b/src/rct3dviewer/Rct3DViewerAdapter.cpp
+@@ -2301,8 +2301,21 @@
+             peep->voucherRideId = ride->id;
+             peep->daysInQueue = 0;
+             peep->timeInQueue = 0;
+-            peep->rideSubState = OpenRCT2::PeepRideSubState::atQueueFront;
+-            peep->setState(OpenRCT2::PeepState::queuing);
++            // A manually controlled guest reaches the station in the picked
++            // state. Initialize the entrance approach for native boarding.
++            auto entrance = station.entrance.toCoordsXYZ();
++            const auto offset = CoordsXY{ -1, 0 }.rotate(station.entrance.direction);
++            entrance.x += 16 - offset.x * 20;
++            entrance.y += 16 - offset.y * 20;
++            peep->moveTo(entrance);
++            peep->setDestination(entrance, 0);
++            peep->orientation = station.entrance.direction << 3;
++            peep->peepDirection = station.entrance.direction;
++            peep->action = OpenRCT2::PeepActionType::walking;
++            peep->setState(OpenRCT2::PeepState::queuingFront);
++            peep->rideSubState = OpenRCT2::PeepRideSubState::atEntrance;
++            peep->rejoinQueueTimeout = 0;
++            peep->guestTimeOnRide = 0;
+             ride->queueInsertGuestAtFront(stationId, peep);
+             return RCT3D_OPENRCT2_OK;
+         }
