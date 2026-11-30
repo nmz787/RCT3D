@@ -11,6 +11,10 @@ internal sealed class ViewerUiController
 {
     private readonly ILogger logger;
     private readonly ViewerCommandQueue commands;
+    private readonly ControlsSettingsStore controlsSettingsStore;
+    private string? controlsSaveError;
+
+    public bool UseArrowKeys { get; private set; }
 
     private string? _loadedParkPath;
     private string? _parkLoadError;
@@ -87,10 +91,13 @@ internal sealed class ViewerUiController
     public ViewerUiController(
         ILogger<ViewerUiController> logger,
         GraphicsOptionsStore graphicsOptionsStore,
-        ViewerCommandQueue commands)
+        ViewerCommandQueue commands,
+        ControlsSettingsStore controlsSettingsStore)
     {
         this.logger = logger;
         this.commands = commands;
+        this.controlsSettingsStore = controlsSettingsStore;
+        UseArrowKeys = controlsSettingsStore.Load().UseArrowKeys;
 
         var settings = graphicsOptionsStore.Load();
 
@@ -108,6 +115,20 @@ internal sealed class ViewerUiController
         _appliedShadowResolution = settings.ShadowResolution;
         _selectedShadowResolution = settings.ShadowResolution;
         _appliedGraphicsOptions = settings;
+    }
+
+    private void SetMovementControls(bool useArrowKeys)
+    {
+        UseArrowKeys = useArrowKeys;
+        try {
+            controlsSettingsStore.Save(new ControlsSettings(useArrowKeys));
+            // The in-session selection takes effect even if persisting it fails.
+            controlsSaveError = null;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) {
+            logger.LogError(error, "Could not save movement controls");
+            controlsSaveError = "Controls changed, but could not be saved for next time.";
+        }
     }
 
     private void BeginGraphicsOptionsEdit()
@@ -287,6 +308,16 @@ internal sealed class ViewerUiController
                 ImGui.EndMenu();
             }
 
+            if (ImGui.BeginMenu("Settings")) {
+                if (ImGui.BeginMenu("Controls")) {
+                    if (ImGui.MenuItem("WASD", string.Empty, !UseArrowKeys)) SetMovementControls(false);
+                    if (ImGui.MenuItem("Up / Down / Left / Right", string.Empty, UseArrowKeys)) SetMovementControls(true);
+                    if (controlsSaveError is not null) ImGui.TextWrapped(controlsSaveError);
+                    ImGui.EndMenu();
+                }
+                ImGui.EndMenu();
+            }
+
             // Open the modal from the main-menu-bar window, not the nested World
             // menu window. Popup IDs are scoped to the current ImGui window.
             if (_showSkyModal) {
@@ -414,7 +445,7 @@ internal sealed class ViewerUiController
             DrawParkLoadingPanel();
     }
 
-    private static void DrawPeepModeOverlay(bool enabled, string? status)
+    private void DrawPeepModeOverlay(bool enabled, string? status)
     {
         var viewport = ImGui.GetMainViewport();
         ImGui.SetNextWindowPos(viewport.WorkPos + new Vector2(10.0f, viewport.WorkSize.Y - 10.0f), ImGuiCond.Always, new Vector2(0.0f, 1.0f));
@@ -426,7 +457,9 @@ internal sealed class ViewerUiController
             if (status is not null)
                 ImGui.TextWrapped(status);
             else if (enabled) {
-                ImGui.TextUnformatted("Peep Mode | WASD walk | Shift run | E ride | P exit");
+                ImGui.TextUnformatted(UseArrowKeys
+                    ? "Peep Mode | Arrow keys walk | Shift run | E ride | P exit"
+                    : "Peep Mode | WASD walk | Shift run | E ride | P exit");
             }
         }
         ImGui.End();

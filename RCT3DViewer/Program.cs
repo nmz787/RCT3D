@@ -38,6 +38,7 @@ try {
 
     services.AddSingleton<IConfiguration>(config);
     services.AddSingleton<GraphicsOptionsStore>();
+    services.AddSingleton<ControlsSettingsStore>();
     services.AddSingleton<GamePathSettingsStore>();
     services.AddSingleton<GamePathConfiguration>();
     services.AddSingleton<ViewerCommandQueue>();

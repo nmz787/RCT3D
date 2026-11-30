@@ -72,9 +72,9 @@ internal sealed class ParkInputController : IDisposable
         var f = keyboard.IsKeyPressed(Key.F);
 
         if (waitForRelease)
-            waitForRelease = f9 || f3 || p || e || f || keyboard.IsKeyPressed(Key.W) || keyboard.IsKeyPressed(Key.A)
-                || keyboard.IsKeyPressed(Key.S) || keyboard.IsKeyPressed(Key.D) || keyboard.IsKeyPressed(Key.Space)
-                || keyboard.IsKeyPressed(Key.ControlLeft) || input.Mice.Any(mouse => mouse.IsButtonPressed(MouseButton.Right));
+            waitForRelease = f9 || f3 || p || e || f || MovementKeys.For(camera.UseArrowKeys).AnyPressed(keyboard)
+                || keyboard.IsKeyPressed(Key.Space) || keyboard.IsKeyPressed(Key.ControlLeft)
+                || input.Mice.Any(mouse => mouse.IsButtonPressed(MouseButton.Right));
 
         var allowMovement = !waitForRelease && !imgui.WantCaptureKeyboard;
         if (allowMovement) {

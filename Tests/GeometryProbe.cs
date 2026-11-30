@@ -26,8 +26,9 @@ internal static class GeometryProbe
         }
     }
     private static readonly ITrackPartGenerator[] generators={new MarkerGeometry()};
-    public static int Main()
+    public static int Main(string[] args)
     {
+        if (args.Length > 0) return ControlsProbe.Run(args[0]);
         var single = new RCTTrackElementData {
             Part=RCTTrackElementType.DiagFlat, RideType=RCTRideType.SpiralRollerCoaster,
             TileX=5, TileY=5, BaseHeight=10, ClearanceHeight=12,

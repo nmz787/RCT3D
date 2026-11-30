@@ -54,7 +54,12 @@ internal sealed class ParkScreen : IViewerScreen
         input = new ParkInputController(inputContext, camera, peepMode, imgui, scene.TogglePause, ui.ToggleDebug);
     }
 
-    public void Update(double deltaTime) => input?.Update(deltaTime);
+    public void Update(double deltaTime)
+    {
+        // Apply the selected layout before polling input for the frame.
+        camera.UseArrowKeys = ui.UseArrowKeys;
+        input?.Update(deltaTime);
+    }
 
     public void BeforeRender()
     {

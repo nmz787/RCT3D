@@ -187,11 +187,7 @@ internal sealed class PeepModeController(FlightCamera camera, ParkSceneControlle
         if (UpdateRideInteraction()) return;
         if (!allowMovement) return;
 
-        var input = Vector2.Zero;
-        if (keyboard.IsKeyPressed(Key.W)) input.Y += 1.0f;
-        if (keyboard.IsKeyPressed(Key.S)) input.Y -= 1.0f;
-        if (keyboard.IsKeyPressed(Key.D)) input.X += 1.0f;
-        if (keyboard.IsKeyPressed(Key.A)) input.X -= 1.0f;
+        var input = MovementKeys.For(camera.UseArrowKeys).Read(keyboard);
 
         if (input.LengthSquared() > 1.0f)
             input = Vector2.Normalize(input);

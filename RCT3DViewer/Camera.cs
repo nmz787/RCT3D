@@ -36,6 +36,8 @@ public class FlightCamera
     private Vector2 _lastMousePosition;
     private bool _firstMouse = true;
 
+    public bool UseArrowKeys { get; set; }
+
     public Matrix4x4 GetViewMatrix()
     {
         var view = Matrix4x4.CreateLookAt(Position, Position + Vector3.Normalize(Front), Up);
@@ -62,10 +64,8 @@ public class FlightCamera
 
         if (keyboard.IsKeyPressed(Key.ShiftLeft)) moveVelocity *= 3.0f;
 
-        if (keyboard.IsKeyPressed(Key.W)) Position += Front * moveVelocity;
-        if (keyboard.IsKeyPressed(Key.S)) Position -= Front * moveVelocity;
-        if (keyboard.IsKeyPressed(Key.A)) Position -= right * moveVelocity;
-        if (keyboard.IsKeyPressed(Key.D)) Position += right * moveVelocity;
+        var movement = MovementKeys.For(UseArrowKeys).Read(keyboard);
+        Position += (Front * movement.Y + right * movement.X) * moveVelocity;
         if (keyboard.IsKeyPressed(Key.Space)) Position += Up * moveVelocity;
         if (keyboard.IsKeyPressed(Key.ControlLeft)) Position -= Up * moveVelocity;
     }
