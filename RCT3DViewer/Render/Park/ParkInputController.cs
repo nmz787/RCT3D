@@ -16,6 +16,7 @@ internal sealed class ParkInputController : IDisposable
     private bool f3WasPressed;
     private bool pWasPressed;
     private bool eWasPressed;
+    private bool fWasPressed;
     private bool waitForRelease = true;
 
 
@@ -68,9 +69,10 @@ internal sealed class ParkInputController : IDisposable
         var f3 = keyboard.IsKeyPressed(Key.F3);
         var p = keyboard.IsKeyPressed(Key.P);
         var e = keyboard.IsKeyPressed(Key.E);
+        var f = keyboard.IsKeyPressed(Key.F);
 
         if (waitForRelease)
-            waitForRelease = f9 || f3 || p || e || keyboard.IsKeyPressed(Key.W) || keyboard.IsKeyPressed(Key.A)
+            waitForRelease = f9 || f3 || p || e || f || keyboard.IsKeyPressed(Key.W) || keyboard.IsKeyPressed(Key.A)
                 || keyboard.IsKeyPressed(Key.S) || keyboard.IsKeyPressed(Key.D) || keyboard.IsKeyPressed(Key.Space)
                 || keyboard.IsKeyPressed(Key.ControlLeft) || input.Mice.Any(mouse => mouse.IsButtonPressed(MouseButton.Right));
 
@@ -80,12 +82,15 @@ internal sealed class ParkInputController : IDisposable
             if (f3 && !f3WasPressed) toggleDebug();
             if (p && !pWasPressed) peepMode.Toggle();
             if (e && !eWasPressed) peepMode.Interact();
+            // Switch viewpoints once per key press.
+            if (f && !fWasPressed) peepMode.ToggleFrontCarCamera();
         }
 
         f9WasPressed = f9;
         f3WasPressed = f3;
         pWasPressed = p;
         eWasPressed = e;
+        fWasPressed = f;
 
         peepMode.Update(keyboard, (float)deltaTime, allowMovement);
         if (allowMovement && !peepMode.IsEnabled && !peepMode.IsEntering)

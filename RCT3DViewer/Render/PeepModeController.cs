@@ -32,6 +32,7 @@ internal sealed class PeepModeController(FlightCamera camera, ParkSceneControlle
     private PathPose exitPose;
     private bool rideCameraAttached;
     private bool rideCameraInitialized;
+    private bool frontCarCamera;
     private ushort rideCameraVehicleId;
     private ushort rideCameraRideId;
     private string? statusMessage;
@@ -61,10 +62,18 @@ internal sealed class PeepModeController(FlightCamera camera, ParkSceneControlle
             return;
         }
 
-        if (rideCameraInitialized && (rideCameraVehicleId != peep.VehicleEntityId || rideCameraRideId != peep.RideId))
+        // Choose a camera car from the vehicle snapshots independently of the assigned guest seat.
+        var usingFrontCar = frontCarCamera && peep.TrainHeadEntityId != ushort.MaxValue;
+        var cameraVehicleId = usingFrontCar ? peep.TrainHeadEntityId : peep.VehicleEntityId;
+        if (!scene.TryGetVehiclePose(cameraVehicleId, peep.RideId, out _) && cameraVehicleId != peep.VehicleEntityId) {
+            cameraVehicleId = peep.VehicleEntityId;
+            usingFrontCar = false;
+        }
+        // Camera rotation is relative to the car currently supplying the pose.
+        if (rideCameraInitialized && (rideCameraVehicleId != cameraVehicleId || rideCameraRideId != peep.RideId))
             ClearRideCameraRotation();
 
-        if (!scene.TryGetVehiclePose(peep.VehicleEntityId, peep.RideId, out var pose)) {
+        if (!scene.TryGetVehiclePose(cameraVehicleId, peep.RideId, out var pose)) {
             SuspendRideCameraRotation();
             return;
         }
@@ -99,7 +108,7 @@ internal sealed class PeepModeController(FlightCamera camera, ParkSceneControlle
         if (!rideCameraAttached) {
             camera.BeginRideCamera(resume: rideCameraInitialized);
             rideCameraInitialized = true;
-            rideCameraVehicleId = peep.VehicleEntityId;
+            rideCameraVehicleId = cameraVehicleId;
             rideCameraRideId = peep.RideId;
         }
 
@@ -107,11 +116,22 @@ internal sealed class PeepModeController(FlightCamera camera, ParkSceneControlle
         rideCameraAttached = true;
 
         camera.Position = pose.Position;
-        if (peep.SeatIndex < pose.Definition.CameraOffsets.Length) {
-            camera.Position += Vector3.TransformNormal(pose.Definition.CameraOffsets[peep.SeatIndex], pose.Rotation);
-        }
+        var seatIndex = usingFrontCar ? 0 : peep.SeatIndex;
+        if (seatIndex < pose.Definition.CameraOffsets.Length)
+            camera.Position += Vector3.TransformNormal(pose.Definition.CameraOffsets[seatIndex], pose.Rotation);
+        statusMessage = usingFrontCar ? "Riding... Front-car POV (F: assigned seat)"
+            : frontCarCamera ? "Riding... Front car unavailable (F: assigned seat)"
+            : "Riding... Assigned seat (F: front-car POV)";
     }
     
+    // Switch the view only while the controlled guest is on a ride.
+    public void ToggleFrontCarCamera()
+    {
+        if (!rideInteractionActive || scene.Simulation.Peep?.State != (byte)NativePeepState.OnRide) return;
+        frontCarCamera = !frontCarCamera;
+        ClearRideCameraRotation();
+    }
+
     public void Toggle()
     {
         if (IsEnabled || IsEntering) {
@@ -199,6 +219,7 @@ internal sealed class PeepModeController(FlightCamera camera, ParkSceneControlle
 
     public void Exit()
     {
+        frontCarCamera = false;
         if (createPeepTask is not null) {
             exitAfterCreation = true;
             statusMessage = "Cancelling Peep Mode entry...";
