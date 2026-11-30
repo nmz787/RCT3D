@@ -5,6 +5,7 @@ using System.Numerics;
 using RCT3D.Interop.Models;
 using RCT3D.Render;
 using RCT3D.Render.Rides;
+using RCT3D.Render.Rides.Entrances;
 using RCT3D.Render.Rides.Supports;
 using RCT3D.Render.Rides.Tracks;
 
@@ -74,6 +75,7 @@ internal static class GeometryProbe
         if(mesh.Vertices.Length!=6||mesh.Indices.Length!=6||mesh.Indices.Max()!=5)throw new Exception("Discarding an invalid capture lost valid neighbors or failed to remap indices");
         Console.WriteLine("PASS: non-finite path rejected; invalid middle capture removed while both valid neighboring meshes survive with correct indices");
         CheckTerrainNavigation();
+        CheckEntranceMarkers();
         return 0;
     }
     // Check landing, slope sampling, and collision at path and entrance boundaries.
@@ -118,6 +120,47 @@ internal static class GeometryProbe
         sloped.TryMove(offPath, new(20, 0), eyeHeight, out var border);
         if (border.Position.X >= 9f) throw new Exception("Terrain walking escaped the map boundary");
         Console.WriteLine("PASS: overhead terrain placement, slopes, map bounds, level path transitions, and elevated path separation");
+    }
+    private static void CheckEntranceMarkers()
+    {
+        var entrances = new[] {
+            new RCTRideEntranceData { TileX = 1, TileY = 1, BaseHeight = 8, ClearanceHeight = 16, EntranceType = RCTRideEntranceType.Entrance },
+            new RCTRideEntranceData { TileX = 2, TileY = 1, BaseHeight = 8, ClearanceHeight = 16, EntranceType = RCTRideEntranceType.Exit },
+        };
+        var shops = new[] {
+            new RCTTrackElementData { TileX = 3, TileY = 1, BaseHeight = 4, ClearanceHeight = 12, IsShopOrFacility = 1 },
+        };
+        var mesh = new RideEntranceExitMeshBuilder(8, 8).Build(entrances, shops);
+        foreach (var (color, bottom, top) in new[] {
+            (new TrackRgba8(0, 255, 0, 255), 6f, 12f),
+            (new TrackRgba8(255, 0, 0, 255), 6f, 12f),
+            (new TrackRgba8(0, 0, 255, 255), 3f, 9f),
+        }) {
+            var vertices = mesh.Vertices.Where(vertex => vertex.Color == color).ToArray();
+            if (vertices.Length == 0 || MathF.Abs(vertices.Min(vertex => vertex.Position.Y) - bottom) > 0.001f
+                || MathF.Abs(vertices.Max(vertex => vertex.Position.Y) - top) > 0.001f)
+                throw new Exception("Entrance frame did not preserve its full bounds, or shop height changed");
+        }
+        foreach (uint index in mesh.Indices)
+            if (index >= mesh.Vertices.Length) throw new Exception("Entrance marker has an invalid vertex index");
+        int lowerTriangles = 0, headerTriangles = 0;
+        for (int i = 0; i < mesh.Indices.Length; i += 3)
+        {
+            var a = mesh.Vertices[mesh.Indices[i]];
+            var b = mesh.Vertices[mesh.Indices[i + 1]];
+            var c = mesh.Vertices[mesh.Indices[i + 2]];
+            if (a.Color.Blue != 0) continue;
+            var minimum = Vector3.Min(a.Position, Vector3.Min(b.Position, c.Position));
+            var maximum = Vector3.Max(a.Position, Vector3.Max(b.Position, c.Position));
+            if (minimum.Y >= 10.5f - 0.001f) { headerTriangles++; continue; }
+            lowerTriangles++;
+            var size = maximum - minimum;
+            // Each frame piece spans only one axis across the opening. A filled panel spans two.
+            if (new[] { size.X, size.Y, size.Z }.Count(value => value > 0.051f) > 1)
+                throw new Exception("A filled panel obscures the transparent lower portion of an entrance marker");
+        }
+        if (lowerTriangles == 0 || headerTriangles == 0) throw new Exception("Entrance frame or opaque header is missing");
+        Console.WriteLine("PASS: entrance and exit markers retain opaque top 25% and thin lower frames with open sightlines; shops retain full height");
     }
     // Check that every surviving triangle can still address the vertex array.
     private static void Validate(TrackMeshData mesh) {
