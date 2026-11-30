@@ -62,6 +62,14 @@ elif [[ $# == 1 ]]; then
 elif [[ $# != 0 ]]; then
     echo 'Usage: ./run-linux.sh [park] | --check [--snapshot directory] [park] | --verify-snapshot directory' >&2; exit 2
 fi
+# GLFW stalled while presenting on Wayland during desktop checks.
+# Select X11 through XWayland when DISPLAY is set.
+case "${RCT3D_WINDOW_BACKEND:-x11}" in
+    x11) if [[ -n ${DISPLAY:-} ]]; then export XDG_SESSION_TYPE=x11; unset WAYLAND_DISPLAY; fi ;;
+    wayland) export XDG_SESSION_TYPE=wayland ;;
+    auto) ;;
+    *) echo 'RCT3D_WINDOW_BACKEND must be x11, wayland or auto.' >&2; exit 2 ;;
+esac
 # Runtime logs and ImGui state belong with generated data, not tracked source.
 cd "$root/artifacts"
 exec "$dotnet" "$root/artifacts/viewer/RCT3D-Viewer.dll"
