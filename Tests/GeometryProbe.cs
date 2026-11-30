@@ -29,7 +29,8 @@ internal static class GeometryProbe
     private static readonly ITrackPartGenerator[] generators={new MarkerGeometry()};
     public static int Main(string[] args)
     {
-        if (args.Length > 0 && args[0].EndsWith("-controls")) return ControlsProbe.Run(args[0]);
+        if (args.Length > 0 && (args[0] == "--save-controls" || args[0] == "--load-controls" || args[0] == "--legacy-controls")) return ControlsProbe.Run(args[0]);
+        if (args.Length > 0 && args[0] == "--keyboard-controls") return KeyboardControlsProbe.Run();
         if (args.Length > 0 && args[0] == "--mouse-look") return MouseLookProbe.Run();
         if (args.Length > 0 && args[0] == "--native-movement") return MovementProbe.CheckNative();
         MovementProbe.CheckNavigation();

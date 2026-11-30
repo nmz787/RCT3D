@@ -12,6 +12,7 @@ internal sealed class PeepModeController(FlightCamera camera, ParkSceneControlle
     private const float PlacementRadius = 4.5f;
     private const float WalkingSpeed = 2.8f;
     private const float RunningSpeed = 7.0f;
+    private const float TurningSpeed = 90f;
     private const float NativeMoveInterval = 1.0f / 40.0f;
     private const float NativeUnitsPerWorldUnit = 32.0f / WorldUnits.TileSize;
     private const float WorldUnitsPerNativeHeightUnit = WorldUnits.HeightPerBaseUnit / 8.0f;
@@ -42,6 +43,8 @@ internal sealed class PeepModeController(FlightCamera camera, ParkSceneControlle
     private string? statusMessage;
 
     public bool IsEnabled => peepEntityId.HasValue;
+    public bool AltToStrafe { get; set; }
+
     public bool IsEntering => createPeepTask is not null;
     public string? StatusMessage => statusMessage;
 
@@ -210,10 +213,17 @@ internal sealed class PeepModeController(FlightCamera camera, ParkSceneControlle
         }
 
         if (!peepEntityId.HasValue || createPeepTask is not null) return;
-        if (UpdateRideInteraction()) return;
+        var rideInteraction = UpdateRideInteraction();
         if (!allowMovement) return;
 
         var input = MovementKeys.For(camera.UseArrowKeys).Read(keyboard);
+        // Consume the horizontal axis as yaw unless an Alt key reserves it for walking strafe.
+        if (AltToStrafe && !keyboard.IsKeyPressed(Key.AltLeft) && !keyboard.IsKeyPressed(Key.AltRight)) {
+            camera.PanHorizontally(input.X * TurningSpeed * Math.Max(deltaTime, 0f));
+            input.X = 0f;
+        }
+        // Ride interaction keeps the guest under native control while the camera can still pan.
+        if (rideInteraction) return;
 
         if (input.LengthSquared() > 1.0f)
             input = Vector2.Normalize(input);

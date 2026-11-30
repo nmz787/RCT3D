@@ -154,6 +154,15 @@ public class FlightCamera
         UpdateOrientation();
     }
 
+    // Use the same yaw direction and ride bounds as mouse look.
+    public void PanHorizontally(float degreesRight)
+    {
+        if (degreesRight == 0f) return;
+        _yaw -= degreesRight;
+        if (_rideCameraActive) _yaw = Math.Clamp(_yaw, 0f, 180f);
+        UpdateOrientation();
+    }
+
     private void UpdateOrientation()
     {
         var yawRadians = _yaw * MathF.PI / 180.0f;

@@ -61,6 +61,7 @@ internal sealed class ParkScreen : IViewerScreen
     {
         // Apply the selected layout before polling input for the frame.
         camera.UseArrowKeys = ui.UseArrowKeys;
+        peepMode.AltToStrafe = ui.AltToStrafe;
         if (input is not null) {
             input.ToggleMouseLook = ui.ToggleMouseLook;
             input.Update(deltaTime);

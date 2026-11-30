@@ -16,6 +16,7 @@ internal sealed class ViewerUiController
 
     public bool UseArrowKeys { get; private set; }
     public bool ToggleMouseLook { get; private set; }
+    public bool AltToStrafe { get; private set; }
 
     private string? _loadedParkPath;
     private string? _parkLoadError;
@@ -101,6 +102,7 @@ internal sealed class ViewerUiController
         var controls = controlsSettingsStore.Load();
         UseArrowKeys = controls.UseArrowKeys;
         ToggleMouseLook = controls.ToggleMouseLook;
+        AltToStrafe = controls.AltToStrafe;
 
         var settings = graphicsOptionsStore.Load();
 
@@ -120,13 +122,14 @@ internal sealed class ViewerUiController
         _appliedGraphicsOptions = settings;
     }
 
-    private void SetControls(bool useArrowKeys, bool toggleMouseLook)
+    private void SetControls(bool useArrowKeys, bool toggleMouseLook, bool altToStrafe)
     {
         UseArrowKeys = useArrowKeys;
         ToggleMouseLook = toggleMouseLook;
+        AltToStrafe = altToStrafe;
         // The in-session selection takes effect even if persisting it fails.
         try {
-            controlsSettingsStore.Save(new ControlsSettings(useArrowKeys, toggleMouseLook));
+            controlsSettingsStore.Save(new ControlsSettings(useArrowKeys, toggleMouseLook, altToStrafe));
             controlsSaveError = null;
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException) {
@@ -314,12 +317,15 @@ internal sealed class ViewerUiController
 
             if (ImGui.BeginMenu("Settings")) {
                 if (ImGui.BeginMenu("Controls")) {
-                    if (ImGui.MenuItem("WASD", string.Empty, !UseArrowKeys)) SetControls(false, ToggleMouseLook);
-                    if (ImGui.MenuItem("Up / Down / Left / Right", string.Empty, UseArrowKeys)) SetControls(true, ToggleMouseLook);
+                    if (ImGui.MenuItem("WASD", string.Empty, !UseArrowKeys)) SetControls(false, ToggleMouseLook, AltToStrafe);
+                    if (ImGui.MenuItem("Up / Down / Left / Right", string.Empty, UseArrowKeys)) SetControls(true, ToggleMouseLook, AltToStrafe);
                     ImGui.Separator();
                     if (ImGui.MenuItem("Right-click toggles mouse look", string.Empty, ToggleMouseLook))
-                        SetControls(UseArrowKeys, !ToggleMouseLook);
+                        SetControls(UseArrowKeys, !ToggleMouseLook, AltToStrafe);
                     if (ToggleMouseLook) ImGui.TextDisabled("Right-click again or press Esc to release.");
+                    ImGui.Separator();
+                    if (ImGui.MenuItem("Peep Mode: left/right turns, Alt strafes", string.Empty, AltToStrafe))
+                        SetControls(UseArrowKeys, ToggleMouseLook, !AltToStrafe);
                     if (controlsSaveError is not null) ImGui.TextWrapped(controlsSaveError);
                     ImGui.EndMenu();
                 }
@@ -465,9 +471,9 @@ internal sealed class ViewerUiController
             if (status is not null)
                 ImGui.TextWrapped(status);
             else if (enabled) {
-                ImGui.TextUnformatted(UseArrowKeys
-                    ? "Peep Mode | Arrow keys walk | Shift run | E ride | P exit"
-                    : "Peep Mode | WASD walk | Shift run | E ride | P exit");
+                var keys = UseArrowKeys ? "Arrow keys" : "WASD";
+                var movement = AltToStrafe ? "move/turn | Alt strafe" : "walk";
+                ImGui.TextUnformatted($"Peep Mode | {keys} {movement} | Shift run | E ride | P exit");
             }
         }
         ImGui.End();
