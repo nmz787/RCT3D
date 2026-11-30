@@ -104,6 +104,8 @@ internal sealed class Renderer : IDisposable
         ProcessTransitions();
 
         if (exitRequested) {
+            // Handle queued exits before requesting native window closure.
+            OnEngineShutdown();
             window.Close();
             return;
         }
@@ -272,7 +274,15 @@ internal sealed class Renderer : IDisposable
     }
 
     private void OnFramebufferResize(Vector2D<int> size) => frameCoordinator.MarkFramebufferResized();
-    private void OnEngineShutdown() => exitRequested = true;
+    private void OnEngineShutdown()
+    {
+        exitRequested = true;
+        // Input disposal can query GLFW. Release park and graphics resources
+        // while the native window is still valid.
+        Dispose();
+        inputController.Dispose();
+        renderResources.Dispose();
+    }
 
     public void Dispose()
     {
