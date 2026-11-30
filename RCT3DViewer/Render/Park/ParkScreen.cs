@@ -83,8 +83,12 @@ internal sealed class ParkScreen : IViewerScreen
         if (scene.Simulation.SimulationFailure is { } failure)
             throw new InvalidOperationException("The OpenRCT2 simulation failed.", failure);
 
-        if (IsReady)
+        if (IsReady) {
             peepMode.UpdateRideCamera(ui.LookAheadDistance);
+            // Publish the final camera pose after following the ride vehicle for this frame.
+            scene.Simulation.SetAudioListener(camera.Position,
+                System.Numerics.Vector3.Normalize(System.Numerics.Vector3.Cross(camera.Up, camera.Front)));
+        }
     }
 
     public void PrepareFrame(double deltaTime, double activeFrameTimeMilliseconds)

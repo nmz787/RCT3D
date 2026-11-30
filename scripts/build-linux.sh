@@ -3,10 +3,11 @@ set -euo pipefail
 source "$(dirname -- "${BASH_SOURCE[0]}")/linux-env.sh"
 cd "$root"
 if [[ ${1:-} != --managed-only ]]; then
+    python3 scripts/prepare-native-adapter.py "$native_build"
     flags=()
     if [[ -d "$sysroot/include/nlohmann" ]]; then flags=("-DCMAKE_CXX_FLAGS=-isystem $sysroot/include"); fi
     "$cmake" -S OpenRCT2 -B "$native_build" -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=ON \
-        -DDISABLE_GUI=ON -DDISABLE_DISCORD_RPC=ON -DENABLE_SCRIPTING=OFF -DWITH_TESTS=OFF -DDISABLE_IPO=ON -DCMAKE_PROJECT_openrct2_INCLUDE="$root/scripts/gcc11-tuning.cmake" "${flags[@]}"
+        -DDISABLE_GUI=ON -DDISABLE_DISCORD_RPC=ON -DENABLE_SCRIPTING=OFF -DWITH_TESTS=OFF -DDISABLE_IPO=ON -DRCT3D_VIEWER_ROOT="$root" -DCMAKE_PROJECT_openrct2_INCLUDE="$root/scripts/gcc11-tuning.cmake" "${flags[@]}"
     "$cmake" --build "$native_build" --target libopenrct2 --parallel "${RCT3D_BUILD_JOBS:-8}"
 fi
 adapter=${RCT3D_OPENRCT2_DLL:-$native_build/libopenrct2.so}

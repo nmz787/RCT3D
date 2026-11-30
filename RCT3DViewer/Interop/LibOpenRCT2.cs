@@ -1,3 +1,4 @@
+using System.Numerics;
 using RCT3D.Interop.Models;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -107,6 +108,10 @@ public sealed unsafe class LibOpenRCT2 : IDisposable
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     private delegate int ShutdownDelegate(IntPtr context);
+
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate int AudioListenerDelegate(IntPtr context, float x, float y, float z, float rx, float ry, float rz);
+    private AudioListenerDelegate? setAudioListener;
 
     private readonly IntPtr _nativeHandle;
     private readonly LoadParkDelegate _loadPark;
@@ -236,6 +241,9 @@ public sealed unsafe class LibOpenRCT2 : IDisposable
             _removePeep = Bind<RemovePeepDelegate>("rct3d_openrct2_remove_peep");
             _getLastError = Bind<GetLastErrorDelegate>("rct3d_openrct2_get_last_error");
             _shutdown = Bind<ShutdownDelegate>("rct3d_openrct2_shutdown");
+            // Older ABI 46 builds may omit the optional listener export.
+            if (NativeLibrary.TryGetExport(_nativeHandle, "rct3d_openrct2_set_audio_listener", out var listener))
+                setAudioListener = Marshal.GetDelegateForFunctionPointer<AudioListenerDelegate>(listener);
 
             var openRCT2PathUtf8 = Encoding.UTF8.GetBytes(openRCT2Path + '\0');
             var rct2PathUtf8 = Encoding.UTF8.GetBytes(rct2Path + '\0');
@@ -341,6 +349,15 @@ public sealed unsafe class LibOpenRCT2 : IDisposable
     {
         fixed (RCTPaletteEntry* pointer = output)
             ThrowIfFailed(_copyPaletteData(_context, pointer, (ulong)output.Length));
+    }
+
+    public bool TrySetAudioListener(Vector3 position, Vector3 right)
+    {
+        if (setAudioListener is null) return false;
+        if (setAudioListener(_context, position.X, position.Y, position.Z, right.X, right.Y, right.Z) == 0) return true;
+        // Disable further updates if the adapter rejects a listener pose.
+        setAudioListener = null;
+        return false;
     }
 
     public void AdvanceSimulation() => ThrowIfFailed(_advanceSimulation(_context));

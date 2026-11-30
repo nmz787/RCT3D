@@ -1,0 +1,92 @@
+--- a/src/rct3dviewer/Rct3DViewerAdapter.cpp
++++ b/src/rct3dviewer/Rct3DViewerAdapter.cpp
+@@ -6,6 +6,9 @@
+  *****************************************************************************/
+ 
+ #include "Rct3DViewerAdapter.h"
++#include "ViewerAudio.hpp"
++#include <openrct2/audio/AudioContext.h>
++#include <openrct2/ui/UiContext.h>
+ 
+ #include "../openrct2/Context.h"
+ #include "../openrct2/Date.h"
+@@ -89,6 +92,7 @@
+ struct Rct3DOpenRCT2Context
+ {
+     std::unique_ptr<OpenRCT2::IContext> openrct2;
++    ViewerAudioSession audio;
+     std::thread::id ownerThread;
+     bool parkLoaded = false;
+     bool previousHeadless = false;
+@@ -983,6 +987,7 @@
+         {
+             gOpenRCT2NoGraphics = false;
+         }
++        detach_audio(context->audio);
+         context->openrct2.reset();
+         if (context->paletteG1Loaded)
+         {
+@@ -1018,6 +1023,25 @@
+ 
+ extern "C"
+ {
++    __attribute__((visibility("default"))) int32_t rct3d_openrct2_set_audio_listener(
++        Rct3DOpenRCT2Context* context, float x, float y, float z, float rx, float ry, float rz)
++    {
++        try {
++            std::lock_guard<std::mutex> lock(gAdapterMutex);
++            gLastError.clear();
++            const auto state = ValidateContext(context);
++            if (state != RCT3D_OPENRCT2_OK) return state;
++            if (!context->parkLoaded) return SetError(RCT3D_OPENRCT2_INVALID_STATE, "No park is loaded.");
++            return set_audio_listener(context->audio, x, y, z, rx, ry, rz);
++        }
++        catch (const std::exception& error) {
++            return SetError(RCT3D_OPENRCT2_INVALID_ARGUMENT, error.what());
++        }
++        catch (...) {
++            return SetError(RCT3D_OPENRCT2_INTERNAL_ERROR, "Updating the audio listener failed.");
++        }
++    }
++
+     uint32_t rct3d_openrct2_get_abi_version(void)
+     {
+         return RCT3D_OPENRCT2_ABI_VERSION;
+@@ -1076,7 +1100,10 @@
+             gCustomRCT2DataPath = rct2_path_utf8;
+             gCustomRCT1DataPath = rct1_path_utf8;
+ 
+-            context->openrct2 = OpenRCT2::CreateContext();
++            context->openrct2 = OpenRCT2::CreateContext(OpenRCT2::CreatePlatformEnvironment(),
++                create_audio_context(), OpenRCT2::Ui::CreateDummyUiContext());
++            context->audio.engine = context->openrct2.get();
++            initialize_audio(context->audio);
+             context->openrct2->GetPlatformEnvironment().SetBasePath(OpenRCT2::DirBase::rct2, rct2_path_utf8);
+             context->openrct2->GetPlatformEnvironment().SetBasePath(OpenRCT2::DirBase::rct1, rct1_path_utf8);
+             context->openrct2->GetPlatformEnvironment().SetBasePath(OpenRCT2::DirBase::openrct2, openrct2_path_utf8);
+@@ -1138,6 +1165,7 @@
+                 return SetError(RCT3D_OPENRCT2_INVALID_ARGUMENT, "The park file path is empty.");
+             }
+ 
++            detach_audio(context->audio);
+             bool parkLoaded = false;
+             {
+                 // No-graphics mode skips object image/palette data while loading the park.
+@@ -1842,7 +1870,9 @@
+                 return SetError(RCT3D_OPENRCT2_INVALID_STATE, "No park is loaded.");
+             }
+ 
++            prepare_audio_tick(context->audio);
+             OpenRCT2::gameStateTick();
++            update_audio(context->audio);
+             return RCT3D_OPENRCT2_OK;
+         }
+         catch (const std::exception& error)
+@@ -1913,6 +1943,7 @@
+             }
+ 
+             PauseToggle();
++            prepare_audio_tick(context->audio);
+             *is_paused = GameIsPaused() ? 1 : 0;
+             return RCT3D_OPENRCT2_OK;
+         }

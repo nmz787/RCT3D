@@ -40,7 +40,15 @@ if [[ -z ${RCT3D_OPENRCT2_DATA:-} ]]; then
     fi
 fi
 export RCT3D_PARK_DIRECTORY="${RCT3D_PARK_DIRECTORY:-$legacy/parks}"
+# Leave display-independent diagnostics silent by default.
 if [[ ${1:-} == --check || ${1:-} == --verify-snapshot ]]; then export RCT3D_AUDIO="${RCT3D_AUDIO:-0}"; else export RCT3D_AUDIO="${RCT3D_AUDIO:-1}"; fi
+if [[ ${1:-} == --check-audio ]]; then
+    [[ $# == 2 ]] || { echo 'Usage: ./run-linux.sh --check-audio park' >&2; exit 2; }
+    export RCT3D_TEST_DATA="$RCT3D_OPENRCT2_DATA" RCT3D_TEST_RCT2="$RCT3D_RCT2_PATH"
+    export RCT3D_TEST_PARK
+    RCT3D_TEST_PARK=$(realpath -- "$2")
+    exec scripts/check-audio.sh
+fi
 if [[ ${1:-} == --check ]]; then shift; exec python3 scripts/check-adapter.py "$@"; fi
 if [[ ! -f artifacts/viewer/RCT3D-Viewer.dll ]]; then echo 'Run scripts/build-linux.sh first.' >&2; exit 1; fi
 if [[ ${1:-} == --verify-snapshot ]]; then

@@ -1,3 +1,4 @@
+using System.Numerics;
 using RCT3D.Interop;
 using RCT3D.Interop.Models;
 using System.Collections.Concurrent;
@@ -23,6 +24,12 @@ public sealed class SimulationBridge : IDisposable
     private PeepSnapshot? peepSnapshot;
     private int activePeepEntityId = -1;
     private float rideCameraLookAheadDistanceNative;
+    private sealed record AudioListener(Vector3 Position, Vector3 Right);
+    private AudioListener? audioListener;
+
+    // Publish position and orientation together for the native simulation thread.
+    public void SetAudioListener(Vector3 position, Vector3 right) =>
+        Volatile.Write(ref audioListener, new AudioListener(position, right));
 
     public VehicleSnapshotPair? VehicleSnapshots => Volatile.Read(ref vehicleSnapshots);
     public ReadOnlyMemory<RCTVehiclePathSample> VehiclePathSamples => Volatile.Read(ref vehiclePathSamples);
@@ -337,6 +344,9 @@ public sealed class SimulationBridge : IDisposable
                 }
                 else if (now >= nextUpdate) {
                     try {
+                        // Use the latest camera pose before the native tick can produce audio.
+                        if (Volatile.Read(ref audioListener) is { } listener)
+                            openRCT2.TrySetAudioListener(listener.Position, listener.Right);
                         openRCT2.AdvanceSimulation();
 
                         Volatile.Write(ref gameTimeOfDayHours, openRCT2.GetTimeOfDayHours());
