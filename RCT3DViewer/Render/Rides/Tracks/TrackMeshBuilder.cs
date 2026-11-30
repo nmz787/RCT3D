@@ -4,6 +4,10 @@ using RCT3D.Render.Rides.Tracks.Builders;
 using Serilog;
 using System.Numerics;
 using System.Runtime.InteropServices;
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
 
 namespace RCT3D.Render.Rides.Tracks;
 
@@ -151,23 +155,26 @@ internal sealed class TrackMeshBuilder
         var waterGeometry = new WaterPlaneMeshGeometry();
         var supportGeometry = new RideSupportMeshGeometry();
         var rideCenterlines = new List<TrackCenterlinePiece>();
+        int partialPieceCount = 0, skippedPartialPieceCount = 0, skippedCenterlineCount = 0;
         var piecesByRegion = new Dictionary<RenderRegionCoordinate, List<(TrackPieceKey Key, TrackRideConfiguration Configuration, List<RCTTrackElementData> Elements)>>();
-        
+
         foreach (var (key, pieceElements) in pieces) {
             pieceElements.Sort((left, right) => left.Sequence.CompareTo(right.Sequence));
             var configuration = rideConfigurations[key.RideType];
             var requiresCompletePiece = configuration.DirectMeshBuilder is not null
                 || pieceBuilders.TryResolve(key.TrackType, out var pieceBuilder) && pieceBuilder.RequiresCompletePiece;
 
-            if (requiresCompletePiece && !HasCompletePieceSequences(pieceElements))
-                Log.Warning(
+            if (requiresCompletePiece && !HasCompletePieceSequences(pieceElements)) {
+                partialPieceCount++;
+                Log.Debug(
                     "Track piece {TrackType} for ride {RideId} at ({TileX}, {TileY}) has incomplete sequence data; processing {RetainedSequenceCount} retained elements",
                     key.TrackType, key.RideId, key.OriginTileX, key.OriginTileY, pieceElements.Count);
+            }
 
             var region = new RenderRegionCoordinate(
                 Math.Clamp(key.OriginTileX / RenderRegionLayout.RegionSizeInTiles, 0, Math.Max(0, RenderRegionLayout.GetRegionCount(mapWidth) - 1)),
                 Math.Clamp(key.OriginTileY / RenderRegionLayout.RegionSizeInTiles, 0, Math.Max(0, RenderRegionLayout.GetRegionCount(mapHeight) - 1)));
-            
+
             if (!piecesByRegion.TryGetValue(region, out var regionPieces)) {
                 regionPieces = new List<(TrackPieceKey, TrackRideConfiguration, List<RCTTrackElementData>)>();
                 piecesByRegion.Add(region, regionPieces);
@@ -242,10 +249,36 @@ internal sealed class TrackMeshBuilder
                             stationTrack.BaseHeight)));
                 }
 
-                var centerlines = geometry.EndCenterlineCapture();
+                var centerlines = geometry.EndCenterlineCapture(out var capturedRanges);
+                var completePiece = HasCompletePieceSequences(piece);
+                // Validate fragments before occupancy, supports, water, or ride poses consume their centerlines.
+                var unusableSequences = new HashSet<byte>();
+                var usablePaths = new bool[centerlines.Length];
+                for (var i = 0; i < centerlines.Length; i++) {
+                    usablePaths[i] = HasUsableCenterline(centerlines[i], out var reason);
+                    if (usablePaths[i]) continue;
+                    if (completePiece)
+                        throw new InvalidDataException($"Complete track piece {track.Part} for ride {track.RideId} at ({key.OriginTileX}, {key.OriginTileY}), sequence {centerlines[i].Sequence}, has an invalid centerline: {reason}.");
+                    unusableSequences.Add(centerlines[i].Sequence);
+                    skippedCenterlineCount++;
+                    Log.Debug("Incomplete track fragment {TrackType} for ride {RideId}, sequence {Sequence}, cannot be rendered: {Reason}",
+                        track.Part, track.RideId, centerlines[i].Sequence, reason);
+                }
+                // Remove ranges from the end so earlier offsets stay valid.
+                for (var i = centerlines.Length - 1; i >= 0; i--)
+                    if (!usablePaths[i]) geometry.DiscardCapturedGeometry(capturedRanges[i]);
+                centerlines = centerlines.Where((_, index) => usablePaths[index]).ToArray();
+                if (centerlines.Length == 0) {
+                    if (completePiece)
+                        throw new InvalidDataException($"Complete track piece {track.Part} for ride {track.RideId} did not expose a usable centerline.");
+                    skippedPartialPieceCount++;
+                    continue;
+                }
                 var occupancyPaths = centerlines.Select(centerline => centerline.Points).ToArray();
-                foreach (ref readonly var sequenceTrack in pieceSpan)
-                    occupancy.AddTrackCenterlines(sequenceTrack, occupancyPaths);
+                foreach (ref readonly var sequenceTrack in pieceSpan) {
+                    if (!unusableSequences.Contains(sequenceTrack.Sequence))
+                        occupancy.AddTrackCenterlines(sequenceTrack, occupancyPaths);
+                }
 
                 if (configuration.GetWaterPlane?.Invoke(track) is { } waterPlane) {
                     foreach (var centerline in centerlines)
@@ -284,6 +317,7 @@ internal sealed class TrackMeshBuilder
                     var placements = new List<TrackSupportPlacement>();
 
                     foreach (ref readonly var supportTrack in pieceSpan) {
+                        if (unusableSequences.Contains(supportTrack.Sequence)) continue;
                         if (supportMeshBuilder.PlacementMode == TrackSupportPlacementMode.TrackBased) {
                             placements.Clear();
                             var centerline = GetCenterlineForSequence(supportTrack.Sequence, centerlines);
@@ -334,6 +368,10 @@ internal sealed class TrackMeshBuilder
             waterGeometry.EndRegion();
             supportGeometry.EndRegion();
         }
+
+        if (partialPieceCount > 0 || skippedPartialPieceCount > 0)
+            Log.Warning("Processed {PartialPieceCount} incomplete track pieces; skipped {SkippedPartialPieceCount} unrenderable fragments and {SkippedCenterlineCount} unusable centerlines; retained renderable track geometry",
+                partialPieceCount, skippedPartialPieceCount, skippedCenterlineCount);
 
         return new TrackMeshBuildData(
             geometry.Build(), supportGeometry.Build(), waterGeometry.Build(), rideCenterlines.ToArray(), validTrackElements.ToArray());
@@ -519,5 +557,54 @@ internal sealed class TrackMeshBuilder
         }
 
         return true;
+    }
+
+    // A centerline needs a finite, nonzero span and one usable frame per point.
+    internal static bool HasUsableCenterline(TrackCenterlinePath path, out string reason)
+    {
+        if (path.Points.Length < 2)
+        {
+            reason = "fewer than two points";
+            return false;
+        }
+
+        float length = 0f;
+        for (int i = 0; i < path.Points.Length; i++)
+        {
+            Vector3 point = path.Points[i];
+            if (!float.IsFinite(point.X) || !float.IsFinite(point.Y) || !float.IsFinite(point.Z))
+            {
+                reason = "non-finite point";
+                return false;
+            }
+
+            if (i > 0)
+                length += Vector3.Distance(path.Points[i - 1], point);
+        }
+
+        if (!float.IsFinite(length) || length <= float.Epsilon)
+        {
+            reason = "zero or non-finite length";
+            return false;
+        }
+
+        if (path.Frames.Length != path.Points.Length)
+        {
+            reason = "no usable frames";
+            return false;
+        }
+
+        foreach (TrackCenterlineFrame frame in path.Frames)
+        {
+            if (!IsFinite(frame.Tangent) || !IsFinite(frame.Side) || !IsFinite(frame.Up))
+            {
+                reason = "non-finite frame";
+                return false;
+            }
+        }
+
+        reason = string.Empty;
+        return true;
+        static bool IsFinite(Vector3 vector) => float.IsFinite(vector.X) && float.IsFinite(vector.Y) && float.IsFinite(vector.Z);
     }
 }

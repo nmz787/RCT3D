@@ -1,5 +1,7 @@
 using System.Numerics;
 using RCT3D.Interop.Models;
+using System;
+using System.Collections.Generic;
 
 namespace RCT3D.Render.Rides.Tracks;
 
@@ -39,43 +41,36 @@ internal sealed class TrackMeshGeometry
 
     public void BeginCenterlineCapture()
     {
-        if (_centerlineCapture is not null)
+        if (_centerlineCapture != null)
+        {
             throw new InvalidOperationException("Track centerline capture is already active.");
+        }
 
         _centerlineCapture = new List<TrackCenterlinePath>();
+        _centerlineCaptureStarts = new List<(int, int)>();
     }
 
     public TrackCenterlinePath[] EndCenterlineCapture()
     {
-        if (_centerlineCapture is null)
-            throw new InvalidOperationException("Track centerline capture is not active.");
-
-        var centerlines = _centerlineCapture.ToArray();
-        _centerlineCapture = null;
-        return centerlines;
+        return EndCenterlineCapture(out _);
     }
 
-    public void CaptureCenterline(
-        in RCTTrackElementData track,
-        ReadOnlySpan<Vector3> centerline,
-        float rollBegin,
-        float rollEnd,
-        Vector3? startTangent,
-        Vector3? endTangent,
-        Vector3? preferredSide,
-        bool smoothRollTransition)
+    public void CaptureCenterline(in RCTTrackElementData track, ReadOnlySpan<Vector3> centerline, float rollBegin, float rollEnd, Vector3? startTangent, Vector3? endTangent, Vector3? preferredSide, bool smoothRollTransition)
     {
-        if (_centerlineCapture is null) return;
+        if (_centerlineCapture != null)
+        {
+            // Mark the first vertex and index emitted for this centerline.
+            _centerlineCaptureStarts!.Add((_vertices.Count, _indices.Count));
+            Vector3[] array = centerline.ToArray();
+            for (int i = 0; i < array.Length; i++)
+            {
+                array[i].Y += _verticalOffset;
+                array[i] += _profileOffset;
+            }
 
-        var offsetCenterline = centerline.ToArray();
-        for (var i = 0; i < offsetCenterline.Length; i++) {
-            offsetCenterline[i].Y += _verticalOffset;
-            offsetCenterline[i] += _profileOffset;
+            TrackCenterlineFrame[] frames = GetFrames(centerline, rollBegin, rollEnd, startTangent, endTangent, preferredSide, smoothRollTransition);
+            _centerlineCapture.Add(new TrackCenterlinePath(track.Sequence, array, frames));
         }
-
-        var frames = GetFrames(
-            centerline, rollBegin, rollEnd, startTangent, endTangent, preferredSide, smoothRollTransition);
-        _centerlineCapture.Add(new TrackCenterlinePath(track.Sequence, offsetCenterline, frames));
     }
 
     public void BeginRegion(RenderRegionCoordinate region)
@@ -123,5 +118,57 @@ internal sealed class TrackMeshGeometry
         _indices.Add(a);
         _indices.Add(b);
         _indices.Add(c);
+    }
+
+    internal readonly record struct CapturedGeometryRange(int FirstVertex, int VertexCount, int FirstIndex, int IndexCount);
+
+    private List<(int Vertex, int Index)>? _centerlineCaptureStarts;
+
+    // Pair each path with its mesh range for selective rollback.
+    public TrackCenterlinePath[] EndCenterlineCapture(out CapturedGeometryRange[] ranges)
+    {
+        if (_centerlineCapture == null)
+        {
+            throw new InvalidOperationException("Track centerline capture is not active.");
+        }
+
+        TrackCenterlinePath[] result = _centerlineCapture.ToArray();
+        ranges = new CapturedGeometryRange[result.Length];
+        for (int i = 0; i < ranges.Length; i++)
+        {
+            var start = _centerlineCaptureStarts![i];
+            var end = i + 1 < ranges.Length ? _centerlineCaptureStarts[i + 1] : (_vertices.Count, _indices.Count);
+            ranges[i] = new CapturedGeometryRange(start.Vertex, end.Item1 - start.Vertex, start.Index, end.Item2 - start.Index);
+        }
+
+        _centerlineCapture = null;
+        _centerlineCaptureStarts = null;
+        return result;
+    }
+
+    // Remove a fragment from the active region and rebase later vertex references.
+    public void DiscardCapturedGeometry(CapturedGeometryRange range)
+    {
+        if (range.FirstVertex < _firstVertex || range.FirstIndex < _firstIndex || range.FirstVertex + range.VertexCount > _vertices.Count || range.FirstIndex + range.IndexCount > _indices.Count)
+        {
+            throw new InvalidOperationException("Captured track geometry range is outside the active region.");
+        }
+
+        if (range.VertexCount == 0 && range.IndexCount == 0)
+            return;
+        int endVertex = range.FirstVertex + range.VertexCount;
+        int endIndex = range.FirstIndex + range.IndexCount;
+        // Later geometry must own its vertices before the captured range can be removed.
+        for (int i = endIndex; i < _indices.Count; i++)
+        {
+            if (_indices[i] >= range.FirstVertex && _indices[i] < endVertex)
+                throw new InvalidOperationException("Track centerlines share vertices across captured geometry ranges.");
+        }
+
+        _vertices.RemoveRange(range.FirstVertex, range.VertexCount);
+        _indices.RemoveRange(range.FirstIndex, range.IndexCount);
+        for (int i = range.FirstIndex; i < _indices.Count; i++)
+            if (_indices[i] >= endVertex)
+                _indices[i] -= (uint)range.VertexCount;
     }
 }
