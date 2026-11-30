@@ -6,6 +6,8 @@ namespace RCT3D.Render;
 
 internal sealed unsafe class VulkanRenderResources(IWindow window) : IDisposable
 {
+    public IWindow Window => window;
+
     public const int MaxFramesInFlight = 2;
 
     private bool isDisposed;

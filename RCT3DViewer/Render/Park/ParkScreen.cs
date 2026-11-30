@@ -1,3 +1,4 @@
+using Silk.NET.Windowing;
 using RCT3D.Configuration;
 using Silk.NET.Input;
 using Silk.NET.Vulkan;
@@ -11,6 +12,7 @@ internal sealed class ParkScreen : IViewerScreen
     private readonly ParkRenderResources resources;
     private readonly ViewerUiController ui;
     private readonly FlightCamera camera;
+    private readonly IWindow window;
     private readonly FrameRenderer frameRenderer;
     private readonly ParkSceneController scene;
     private readonly PeepModeController peepMode;
@@ -31,6 +33,7 @@ internal sealed class ParkScreen : IViewerScreen
     {
         this.graphicsOptionsStore = graphicsOptionsStore;
         this.ui = ui;
+        window = shared.Window;
 
         camera = new FlightCamera { FieldOfViewDegrees = startup.GraphicsOptions.FieldOfView };
         resources = new ParkRenderResources(shared, startup.TerrainMaterials, startup.PathMaterials,
@@ -51,14 +54,17 @@ internal sealed class ParkScreen : IViewerScreen
 
     public void Activate(IInputContext inputContext, ImGuiVulkanRenderer imgui)
     {
-        input = new ParkInputController(inputContext, camera, peepMode, imgui, scene.TogglePause, ui.ToggleDebug);
+        input = new ParkInputController(inputContext, camera, peepMode, imgui, scene.TogglePause, ui.ToggleDebug, window);
     }
 
     public void Update(double deltaTime)
     {
         // Apply the selected layout before polling input for the frame.
         camera.UseArrowKeys = ui.UseArrowKeys;
-        input?.Update(deltaTime);
+        if (input is not null) {
+            input.ToggleMouseLook = ui.ToggleMouseLook;
+            input.Update(deltaTime);
+        }
     }
 
     public void BeforeRender()

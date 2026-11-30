@@ -15,6 +15,7 @@ internal sealed class ViewerUiController
     private string? controlsSaveError;
 
     public bool UseArrowKeys { get; private set; }
+    public bool ToggleMouseLook { get; private set; }
 
     private string? _loadedParkPath;
     private string? _parkLoadError;
@@ -97,7 +98,9 @@ internal sealed class ViewerUiController
         this.logger = logger;
         this.commands = commands;
         this.controlsSettingsStore = controlsSettingsStore;
-        UseArrowKeys = controlsSettingsStore.Load().UseArrowKeys;
+        var controls = controlsSettingsStore.Load();
+        UseArrowKeys = controls.UseArrowKeys;
+        ToggleMouseLook = controls.ToggleMouseLook;
 
         var settings = graphicsOptionsStore.Load();
 
@@ -117,12 +120,13 @@ internal sealed class ViewerUiController
         _appliedGraphicsOptions = settings;
     }
 
-    private void SetMovementControls(bool useArrowKeys)
+    private void SetControls(bool useArrowKeys, bool toggleMouseLook)
     {
         UseArrowKeys = useArrowKeys;
+        ToggleMouseLook = toggleMouseLook;
+        // The in-session selection takes effect even if persisting it fails.
         try {
-            controlsSettingsStore.Save(new ControlsSettings(useArrowKeys));
-            // The in-session selection takes effect even if persisting it fails.
+            controlsSettingsStore.Save(new ControlsSettings(useArrowKeys, toggleMouseLook));
             controlsSaveError = null;
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException) {
@@ -310,8 +314,12 @@ internal sealed class ViewerUiController
 
             if (ImGui.BeginMenu("Settings")) {
                 if (ImGui.BeginMenu("Controls")) {
-                    if (ImGui.MenuItem("WASD", string.Empty, !UseArrowKeys)) SetMovementControls(false);
-                    if (ImGui.MenuItem("Up / Down / Left / Right", string.Empty, UseArrowKeys)) SetMovementControls(true);
+                    if (ImGui.MenuItem("WASD", string.Empty, !UseArrowKeys)) SetControls(false, ToggleMouseLook);
+                    if (ImGui.MenuItem("Up / Down / Left / Right", string.Empty, UseArrowKeys)) SetControls(true, ToggleMouseLook);
+                    ImGui.Separator();
+                    if (ImGui.MenuItem("Right-click toggles mouse look", string.Empty, ToggleMouseLook))
+                        SetControls(UseArrowKeys, !ToggleMouseLook);
+                    if (ToggleMouseLook) ImGui.TextDisabled("Right-click again or press Esc to release.");
                     if (controlsSaveError is not null) ImGui.TextWrapped(controlsSaveError);
                     ImGui.EndMenu();
                 }

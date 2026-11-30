@@ -4,7 +4,7 @@ using System.Text.Json;
 
 namespace RCT3D.Configuration;
 
-internal sealed record ControlsSettings(bool UseArrowKeys = false);
+internal sealed record ControlsSettings(bool UseArrowKeys = false, bool ToggleMouseLook = false);
 
 internal sealed class ControlsSettingsStore
 {

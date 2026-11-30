@@ -6,9 +6,9 @@ internal static class ControlsProbe
     public static int Run(string mode)
     {
         var store = new ControlsSettingsStore();
-        if (mode == "--save-controls") store.Save(new ControlsSettings(UseArrowKeys: true));
+        if (mode == "--save-controls") store.Save(new ControlsSettings(UseArrowKeys: true, ToggleMouseLook: true));
         else if (mode == "--load-controls") {
-            if (!store.Load().UseArrowKeys) throw new Exception("Movement preference did not survive a new process.");
+            if (!store.Load().UseArrowKeys || !store.Load().ToggleMouseLook) throw new Exception("Movement preference did not survive a new process.");
         }
         else throw new ArgumentException("Unknown probe: " + mode);
         Console.WriteLine("PASS: " + mode);
