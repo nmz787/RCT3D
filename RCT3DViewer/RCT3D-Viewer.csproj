@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <OutputType>Exe</OutputType>
@@ -37,19 +37,22 @@
     <PackageReference Include="StbImageSharp" Version="2.30.15" />
   </ItemGroup>
 
-  <Target Name="CompileShadersAtBuildTime" BeforeTargets="AssignTargetPaths">
-    <Message Importance="High" Text="Executing Build-Time Shader Compilation via ShaderCompiler project..." />
-    <MSBuild Projects="../ShaderCompiler/ShaderCompiler.csproj" Targets="Build" />
+  <ItemGroup>
+    <ShaderSources Include="Shaders/**/*.slang;../ShaderCompiler/*.cs;../ShaderCompiler/*.csproj" />
+  </ItemGroup>
 
-    <PropertyGroup>
-      <CompiledShadersDir>$(IntermediateOutputPath)Shaders</CompiledShadersDir>
-    </PropertyGroup>
+  <Target Name="CompileShadersAtBuildTime" Inputs="@(ShaderSources)" Outputs="$(IntermediateOutputPath)Shaders/.compiled">
+    <Message Importance="High" Text="Compiling Slang shaders..." />
+    <MSBuild Projects="../ShaderCompiler/ShaderCompiler.csproj" Targets="Restore;Build" Properties="Configuration=$(Configuration)" />
+    <Exec Command="dotnet &quot;$(MSBuildProjectDirectory)/../ShaderCompiler/bin/$(Configuration)/net10.0/ShaderCompiler.dll&quot; &quot;$(MSBuildProjectDirectory)/Shaders&quot; &quot;$(MSBuildProjectDirectory)/$(IntermediateOutputPath)Shaders&quot;" />
+    <Touch Files="$(IntermediateOutputPath)Shaders/.compiled" AlwaysCreate="true" />
+  </Target>
 
-    <Exec Command="dotnet run -c Debug -- ../RCT3DViewer/Shaders &quot;$(MSBuildProjectDirectory)\$(CompiledShadersDir)&quot;" WorkingDirectory="../ShaderCompiler" ContinueOnError="WarnAndContinue" />
-
+  <!-- Enumerate the SPIR-V files even when incremental compilation is skipped. -->
+  <Target Name="IncludeCompiledShaders" BeforeTargets="AssignTargetPaths" DependsOnTargets="CompileShadersAtBuildTime">
     <ItemGroup>
-      <CompiledShaderFiles Include="$(CompiledShadersDir)\**\*" />
-      <None Include="@(CompiledShaderFiles)" Link="Shaders\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+      <CompiledShaderFiles Include="$(IntermediateOutputPath)Shaders/**/*.spv" />
+      <None Include="@(CompiledShaderFiles)" Link="Shaders/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     </ItemGroup>
   </Target>
 

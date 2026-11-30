@@ -1,4 +1,4 @@
-﻿using StbImageSharp;
+using StbImageSharp;
 using System.Text;
 
 namespace RCT3D.Render;
@@ -28,8 +28,9 @@ internal class MaterialLibraryBuilder
         if (!objectIds.Add(objectId))
             throw new InvalidDataException("Terrain materials must have unique objectId and texture values.");
 
-        var texturePath = Path.GetFullPath(Path.Combine(textureDirectory, texture));
-        var rootPath = Path.GetFullPath(textureDirectory) + Path.DirectorySeparatorChar;
+        // Resolve the on-disk spelling before checking that the texture stays inside its root.
+        var texturePath = PortableAssetPath.Resolve(Path.Combine(textureDirectory, texture));
+        var rootPath = PortableAssetPath.Resolve(textureDirectory) + Path.DirectorySeparatorChar;
         if (!texturePath.StartsWith(rootPath, StringComparison.OrdinalIgnoreCase) || !File.Exists(texturePath))
             throw new InvalidDataException($"Terrain texture path is invalid or missing: {texture}");
 

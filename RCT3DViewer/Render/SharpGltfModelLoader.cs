@@ -8,7 +8,7 @@ internal sealed class SharpGltfModelLoader
 {
     public ImportedModelData Load(string path, ModelImportSettings? settings = null)
     {
-        var fullPath = Path.GetFullPath(path);
+        var fullPath = PortableAssetPath.Resolve(path);
 
         if (!File.Exists(fullPath))
             throw new FileNotFoundException($"glTF model not found: '{fullPath}'.", fullPath);

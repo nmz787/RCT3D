@@ -1,0 +1,49 @@
+Linux source build
+
+Requires .NET SDK 10, CMake >=3.24, a C++20 compiler, and the OpenRCT2 native
+build dependencies (including libzip, zstd, PNG, ICU, freetype/fontconfig,
+OpenSSL/curl and nlohmann JSON development headers). Audio additionally uses
+SDL2, FLAC, Ogg/Vorbis and SpeexDSP. The pinned OpenRCT2 source is a submodule:
+  git submodule update --init --recursive
+
+On this machine, tools and extracted Ubuntu development packages are installed
+under ~/.local/share/rct3d; scripts/linux-env.sh detects that user-local setup.
+GCC 11 uses -O0 for the large GameState initializer to avoid excessive compiler
+time/memory; other translation units retain release optimization.
+System installations work too. Override RCT3D_DOTNET, RCT3D_CMAKE,
+RCT3D_NATIVE_SYSROOT or RCT3D_NATIVE_BUILD to choose other installations.
+
+On a fresh checkout, restore the shader compiler separately before the
+first build. Use the same .NET 10 SDK as the build script:
+  dotnet restore ShaderCompiler/ShaderCompiler.csproj
+If the SDK is outside PATH, use its dotnet executable for this command.
+
+Build native adapter and managed viewer from source:
+  scripts/build-linux.sh
+Rebuild only the managed viewer, using an existing adapter:
+  scripts/build-linux.sh --managed-only
+Launch or check a real park:
+  ./run-linux.sh
+  ./run-linux.sh /absolute/path/to/park.park
+  ./run-linux.sh --check /absolute/path/to/park.park
+  ./run-linux.sh --check --snapshot artifacts/snapshot /path/to/park.park
+  ./run-linux.sh --verify-snapshot artifacts/snapshot
+
+The launcher loads the compiled adapter directly in the .NET process: no Wine,
+pipe helper, executable injection or AppImage symbol bindings. An AppImage may
+still supply OpenRCT2's data files; its executable is not used for simulation.
+RCT3D_OPENRCT2_DATA, RCT3D_RCT2_PATH and RCT3D_RCT1_PATH override data discovery.
+The launcher reads RCT2's path from ~/.config/OpenRCT2/config.ini and supplies
+RCT2's existing directory as the RCT1 path if RCT1 is not installed.
+
+Builds are copied into artifacts/viewer-builds and selected by artifacts/viewer
+only after managed and available asset checks pass. Native binaries are copied
+into each viewer build, preserving already running builds. The official NuGet
+ImGui native library requires glibc 2.38; on Ubuntu 22.04 the build prepares and
+checks a separate compatible copy. Shader compilation is incremental and
+a shader compiler failure stops the build.
+
+Settings live in artifacts/user-data/RCT3DViewer. Existing settings from the
+adjacent RCT_3D reconstruction are imported once without changing the originals.
+The launcher can reuse its extracted game data and demo park directory, or
+extract the configured RCT3D_APPIMAGE if no existing data is available.

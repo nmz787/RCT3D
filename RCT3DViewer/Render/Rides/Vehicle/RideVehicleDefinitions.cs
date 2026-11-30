@@ -16,6 +16,8 @@ internal static class RideVehicleDefinitions
     public static void Initialize(string openRCT2Path) =>
         definitions = CreateDefinitions(Path.Combine(openRCT2Path, "object"));
 
+    internal static IEnumerable<RideVehicleCarDefinition> AllDefinitions => definitions.Values.Distinct();
+
     public static RideVehicleCarDefinition Resolve(in RCTVehicleData vehicle) =>
         definitions.GetValueOrDefault((vehicle.ObjectIdHash, vehicle.VehicleType), defaultDefinition);
 

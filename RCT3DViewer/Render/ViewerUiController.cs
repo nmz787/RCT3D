@@ -484,10 +484,13 @@ internal sealed class ViewerUiController
     {
         if (_isParkLoading) return;
 
-        var defaultPath = _loadedParkPath is null ? string.Empty : Path.GetDirectoryName(_loadedParkPath) ?? string.Empty;
+        // Use the scenario directory from the launcher until a park has been opened.
+        var defaultPath = _loadedParkPath is null
+            ? Environment.GetEnvironmentVariable("RCT3D_PARK_DIRECTORY") ?? string.Empty
+            : Path.GetDirectoryName(_loadedParkPath) ?? string.Empty;
 
         try {
-            var result = Dialog.FileOpen("park", defaultPath);
+            var result = Dialog.FileOpen("park,sv6,sc6,sv4,sc4,SC6,SV6,SC4,SV4", defaultPath);
 
             if (result.IsError) {
                 ShowParkLoadError(result.ErrorMessage);

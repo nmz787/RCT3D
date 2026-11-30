@@ -9,6 +9,18 @@ using Silk.NET.Maths;
 using Silk.NET.Windowing;
 
 
+// Headless checks run before the window and renderer are created.
+if (args.Contains("--verify-managed")) return ManagedVerification.Run();
+if (args.Contains("--verify-assets")) {
+    var index = Array.IndexOf(args, "--verify-assets");
+    return AssetVerification.Run(index + 1 < args.Length ? args[index + 1] : Environment.GetEnvironmentVariable("RCT3D_OPENRCT2_DATA")!);
+}
+if (args.Contains("--verify-park-snapshot")) {
+    var index = Array.IndexOf(args, "--verify-park-snapshot");
+    if (index + 1 >= args.Length) throw new ArgumentException("Pass the snapshot directory.");
+    return ParkSnapshotVerification.Run(args[index + 1], index + 2 < args.Length ? args[index + 2] : Environment.GetEnvironmentVariable("RCT3D_OPENRCT2_DATA")!);
+}
+
 Log.Logger = new LoggerConfiguration()
     .MinimumLevel.Information()
     .WriteTo.Console()
@@ -49,6 +61,17 @@ try {
     using var provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true });
     
     var renderer = provider.GetRequiredService<Renderer>();
+    if (int.TryParse(config["SMOKE_SECONDS"], out var seconds) && seconds > 0) {
+        // Send the same queued exit command as the UI to exercise normal shutdown.
+        var smokeClock = System.Diagnostics.Stopwatch.StartNew();
+        var requestedExit = false;
+        provider.GetRequiredService<IWindow>().Update += _ => {
+            if (!requestedExit && smokeClock.Elapsed.TotalSeconds >= seconds) {
+                requestedExit = true;
+                provider.GetRequiredService<ViewerCommandQueue>().Exit();
+            }
+        };
+    }
     renderer.Run();
     return 0;
 }

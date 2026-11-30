@@ -13,7 +13,7 @@ internal sealed record VehicleModel(RideVehicleCarDefinition Definition, Importe
                 if (string.IsNullOrWhiteSpace(reference) || Path.IsPathRooted(reference))
                     throw new InvalidDataException("Vehicle model must specify a nonempty relative path.");
 
-                path = Path.GetFullPath(Path.Combine(directory, reference));
+                path = PortableAssetPath.Resolve(Path.Combine(directory, reference));
                 var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
                 if (!path.StartsWith(directory + Path.DirectorySeparatorChar, comparison))
                     throw new InvalidDataException("Vehicle model path must remain inside Assets\\Models\\Vehicle.");

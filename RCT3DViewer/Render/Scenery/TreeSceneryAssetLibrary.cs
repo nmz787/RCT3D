@@ -42,7 +42,7 @@ internal sealed class TreeSceneryAssetLibrary
             if (string.IsNullOrWhiteSpace(relativePath))
                 throw new InvalidDataException($"Scenery manifest entry '{entry.Name}' must specify a model path.");
 
-            var fullModelPath = Path.GetFullPath(Path.Combine(modelDirectory, relativePath));
+            var fullModelPath = PortableAssetPath.Resolve(Path.Combine(modelDirectory, relativePath));
             if (!fullModelPath.StartsWith(rootDirectory, StringComparison.OrdinalIgnoreCase) || !File.Exists(fullModelPath))
                 throw new InvalidDataException($"Scenery model path is invalid or missing for '{entry.Name}': '{relativePath}'.");
 
