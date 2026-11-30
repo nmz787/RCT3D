@@ -42,6 +42,17 @@ fi
 export RCT3D_PARK_DIRECTORY="${RCT3D_PARK_DIRECTORY:-$legacy/parks}"
 # Leave display-independent diagnostics silent by default.
 if [[ ${1:-} == --check || ${1:-} == --verify-snapshot ]]; then export RCT3D_AUDIO="${RCT3D_AUDIO:-0}"; else export RCT3D_AUDIO="${RCT3D_AUDIO:-1}"; fi
+# Dispatch regression probes before any desktop initialization.
+if [[ ${1:-} == --test ]]; then
+    [[ $# -le 2 ]] || { echo 'Usage: ./run-linux.sh --test [park]' >&2; exit 2; }
+    test_args=()
+    if [[ $# == 2 ]]; then test_args=("$(realpath -- "$2")"); fi
+    exec scripts/test-linux.sh "${test_args[@]}"
+fi
+if [[ ${1:-} == --test-rides ]]; then
+    [[ $# == 2 ]] || { echo 'Usage: ./run-linux.sh --test-rides park' >&2; exit 2; }
+    exec scripts/test-linux.sh --rides "$(realpath -- "$2")"
+fi
 if [[ ${1:-} == --check-audio ]]; then
     [[ $# == 2 ]] || { echo 'Usage: ./run-linux.sh --check-audio park' >&2; exit 2; }
     export RCT3D_TEST_DATA="$RCT3D_OPENRCT2_DATA" RCT3D_TEST_RCT2="$RCT3D_RCT2_PATH"

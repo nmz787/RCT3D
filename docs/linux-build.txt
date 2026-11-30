@@ -3,7 +3,7 @@ Linux source build
 Requires .NET SDK 10, CMake >=3.24, a C++20 compiler, and the OpenRCT2 native
 build dependencies (including libzip, zstd, PNG, ICU, freetype/fontconfig,
 OpenSSL/curl and nlohmann JSON development headers). Audio additionally uses
-SDL2, FLAC, Ogg/Vorbis and SpeexDSP. The pinned OpenRCT2 source is a submodule:
+SDL2, FLAC and Ogg/Vorbis. The pinned OpenRCT2 source is a submodule:
   git submodule update --init --recursive
 
 On this machine, tools and extracted Ubuntu development packages are installed
@@ -47,3 +47,33 @@ Settings live in artifacts/user-data/RCT3DViewer. Existing settings from the
 adjacent RCT_3D reconstruction are imported once without changing the originals.
 The launcher can reuse its extracted game data and demo park directory, or
 extract the configured RCT3D_APPIMAGE if no existing data is available.
+
+The pinned submodule stays clean. Two small patches under patches/ are applied
+only to an adapter build copy: audio listener hooks and initialization of the
+POV guest's boarding transition. Native/ links the original SDL audio and
+vehicle-sound implementation into the library, without the 2D window UI.
+
+This desktop's GLFW Wayland presentation stalls in QueuePresent. The launcher
+uses X11 through XWayland when DISPLAY is available. Set RCT3D_WINDOW_BACKEND
+to x11 (default), wayland or auto to select explicitly. Timed X11 checks rendered
+the park with audio and exited successfully. RCT3D_SMOKE_SECONDS requests a
+graceful timed exit for desktop verification, with normal exit/resource cleanup.
+Runtime logs and ImGui state stay under artifacts rather than dirtying source.
+
+Regression checks:
+  ./run-linux.sh --test
+  ./run-linux.sh --test /path/to/park.park
+  ./run-linux.sh --test-rides /path/to/park.park
+  SDL_AUDIODRIVER=dummy ./run-linux.sh --check-audio /path/to/park.park
+
+The first command checks geometry, entrance marker bounds, terrain navigation,
+keyboard/mouse controls and preference persistence across separate processes,
+including old settings files. A park adds actual native terrain movement and
+rejection recovery. --test-rides runs a full queue/board/ride/exit/control cycle.
+The audio probe checks real sample output and pause/shutdown silence through
+the source-built SDL mixer; its private callback lookup is test-only.
+
+Controls remain under Settings > Controls: WASD/arrows, click-to-toggle mouse
+look, and optional left/right turning with Alt-to-strafe. P lands on terrain
+or a nearby path; E joins a ride; F switches the ride camera to the front car.
+Preferences are saved in artifacts/user-data/RCT3DViewer/controls.json.

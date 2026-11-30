@@ -66,6 +66,23 @@ Park loading displays progress in Menu and switches to **Park** only after succe
 
 The container owns shared-service disposal; Renderer owns only its event subscriptions and pending/active parks. `ParkScreenFactory` prepares native/CPU startup on background work and constructs the explicitly owned park graph on the render thread. Shutdown disposes parks before shared input, Vulkan/ImGui, and the window. Per-park objects are not registered as root-container transients or retained until application exit.
 
+## Linux build and run
+
+This branch builds the official .NET 10 viewer and native OpenRCT2 adapter
+from source. Local enhancements are kept in separate feature commits.
+
+```sh
+dotnet restore ShaderCompiler/ShaderCompiler.csproj
+scripts/build-linux.sh
+./run-linux.sh /path/to/park.park
+```
+
+See [Linux build notes](docs/linux-build.txt) for prerequisites, persistent
+controls, audio, verification commands and desktop backend selection, and
+[the migration record](docs/linux-migration.txt) for the baseline and validation results.
+The OpenRCT2 AppImage can provide game data; its executable and Wine are not
+used by this source-built backend.
+
 ## Build and run
 
 From the repository root in a Visual Studio Developer PowerShell:

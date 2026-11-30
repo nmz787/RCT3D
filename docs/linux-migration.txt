@@ -1,0 +1,95 @@
+Linux enhancement migration -- 2026-11-29
+
+Repository: /home/nathan/git/RCT3D_original
+Branch: linux-enhancements
+Upstream base: 984a50dae5944a655c4d34c10d9c29c5c6aebe1f
+Native pin: e11d40f64c3204a2a31a4fb13929d5668afa2d17 (submodule remains clean)
+The original main branch and adjacent RCT_3D reconstruction remain available.
+
+Before these changes, the unmodified viewer and shaders built on Linux with
+.NET SDK 10.0.404 and an existing ABI-compatible adapter for the build's file
+check. A separate build of the pinned, unmodified OpenRCT2 source loaded
+Electric Fields, advanced the simulation one tick, and shut down.
+
+Changes carried into the Linux branch
+
+- Linux data discovery, portable asset paths, park selection, headless checks,
+  and staged builds of the .NET 10 viewer, Slang shaders, and native adapter.
+- Incomplete-track geometry rollback and consolidated warnings.
+- Front-car POV with an assigned-seat fallback.
+- Saved WASD and arrow-key movement controls.
+- Terrain landing, slope and path movement, entrance collision, and recovery
+  when the adapter rejects a move.
+- Solid caps and open lower frames on entrance and exit markers.
+- Saved right-click mouse look with focus, menu, and Escape release.
+- OpenRCT2 audio with a camera-following listener.
+- Saved left/right turning with either Alt key for walking strafe.
+
+The branch uses the original directory structure and upstream ride models
+and definitions. It builds directly for .NET 10 from source.
+
+Native integration
+
+The viewer now calls a conventionally built libopenrct2.so directly. There is
+no Wine backend, process bridge, preload replacement main or AppImage symbol
+binding in this branch. Existing or extracted AppImage files can still supply
+OpenRCT2 data. The launcher imports the old viewer preferences once into its
+own generated user-data directory and reads the installed RCT2 path as before.
+
+The adapter retains upstream's picked-state manual guest control, rather than
+our reconstruction's frozen walking guest and extra path-position restriction.
+Audio is an optional export layered on ABI 46. Native/ links the original SDL
+mixer and vehicle sound sources, using a logical listener viewport and the two
+small original window queries needed by those routines. Small patches under
+patches/ are applied to an adapter build copy, leaving the submodule untouched.
+
+Additional repairs established by combined runtime checks
+
+- Original queue handoff used an uninitialized walking-queue transition for a
+  picked guest, causing it to fall and eventually disappear. Ported the working
+  entrance positioning/destination/direction and queuingFront/atEntrance setup.
+  The real guest then boarded at tick 1036, exited fully at tick 4246 and resumed
+  manual control; both assigned-car and front-car identifiers remained valid.
+- GLFW Wayland stalled inside QueuePresent here. X11 through XWayland rendered
+  the same park continuously, so the launcher selects it when DISPLAY exists;
+  RCT3D_WINDOW_BACKEND retains x11, wayland and auto choices.
+- Window.Run tears down the native window before later container disposal.
+  Closing parks/input/Vulkan before native window close prevents X_QueryPointer
+  BadWindow errors. Disposal remains idempotent when the container follows.
+- Mouse capture avoids cursor access after window closing/uninitialization.
+  Runtime logs/ImGui layout and test output stay outside tracked source files.
+
+Validation performed
+
+- Original viewer/shaders: zero errors; five existing SharpGLTF deprecation
+  warnings. Current source builds and JIT/layout verification also pass.
+- Original unmodified native library: direct load, game initialization, Electric
+  Fields transfer, simulation tick and shutdown, without Wine/helper.
+- Fresh source-built snapshot: all seven static data groups byte-identical to
+  the existing Windows oracle; every field in all 134 vehicle records identical
+  with ABI padding excluded.
+- Fresh snapshot through the complete CPU park mesh pipeline: finite vertices,
+  valid indices, terrain/tunnels/paths/tracks/supports/vegetation/models.
+- Geometry regressions: only malformed incomplete fragments omitted; complete
+  malformed geometry remains an error; middle-capture rollback preserves and
+  remaps valid neighboring geometry.
+- Marker shape, terrain slopes, bounds, ground/elevated path separation and
+  entrance collision checks pass.
+- Both keyboard layouts, both Alt keys, legacy behavior, UI capture and ride
+  camera bounds pass. Real ImGui cursor tests cover hold, toggle, rotation,
+  Escape, focus/menu capture, setting changes and disposal.
+- All three controls persist across separate processes. Old one-field JSON
+  preferences retain safe defaults for newer options.
+- Magic Mountain: 128 actual guest terrain moves, including 64 slope positions;
+  invalid move rejection recovers without ending the park.
+- Real SDL mixer: 100 active vehicle channel frames, mixed PCM peak 7852,
+  invalid-listener rejection/recovery, immediate paused silence, clean shutdown.
+  An unavailable SDL driver falls back silently and adapter checks still pass.
+- Actual Vulkan desktop: Electric Fields reaches Park active with audio and
+  exits successfully through the timed normal shutdown route. X11 rendered
+  hundreds of frames in the diagnostic run. Wayland's stall is retained as a
+  documented backend limitation, rather than claimed fixed.
+
+Run/build/test commands and environment overrides are in linux-build.txt.
+The earlier reconstruction/source comparison remains in the adjacent RCT_3D
+repository under linux-port/evidence/source-comparison.{txt,json}.
